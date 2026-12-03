@@ -1,0 +1,19 @@
+把下面這一段加進 Firebase（math-after-class）Realtime Database 的「規則」裡，
+放在原本 "tests": { … } 那一段的後面（兩段之間要有逗號）。
+「老師的Gmail」請換成 tests 那一段裡用的同一個 Gmail（兩處）。原本的 tests 那一段不要動。
+
+    "practice": {
+      ".read": "auth != null && auth.token.email == '老師的Gmail' && auth.token.email_verified == true",
+      ".write": "auth != null && auth.token.email == '老師的Gmail' && auth.token.email_verified == true",
+      "students": { "$seat": { ".read": "auth != null" } },
+      "progress": { "$seat": { ".read": "auth != null", "$mid": { ".write": "auth != null" } } },
+      "logs": { "$seat": { "$id": { ".write": "auth != null && !data.exists()" } } }
+    }
+
+加完後整份規則的樣子大概是：
+{
+  "rules": {
+    "tests": { …原本的內容… },
+    "practice": { …上面這一段… }
+  }
+}

@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>扶助班回家練習・老師後台</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<style>
+.wrap{max-width:1280px}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:middle}
+table.t th{color:var(--mute);font-weight:500;font-size:13px}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mods{display:flex;gap:3px;flex-wrap:wrap}
+.mods span{font-size:12px;padding:2px 7px;border-radius:5px;background:var(--soft);white-space:nowrap}
+.mods .d{background:color-mix(in srgb,var(--ok) 30%,transparent)}.mods .l{background:color-mix(in srgb,var(--warn) 30%,transparent)}
+.mods .w{outline:2px solid var(--acc);outline-offset:-2px;font-weight:700}
+.scroll{overflow-x:auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{background:var(--soft);border-radius:10px;padding:10px 14px}.kpi b{display:block;font-size:26px;line-height:1.2}
+textarea{width:100%;min-height:110px;font-size:15px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:6px 0}
+.demo{background:color-mix(in srgb,var(--warn) 16%,transparent);border-radius:8px;padding:8px 12px;font-size:14px}
+.wd{display:inline-flex;gap:2px}.wd i{width:13px;height:13px;border-radius:50%;background:var(--line);display:inline-block}.wd i.on{background:var(--ok)}
+/* 路線勾選表 */
+table.mx{border-collapse:separate;border-spacing:0;font-size:13px}
+table.mx th,table.mx td{border-bottom:1px solid var(--line);padding:4px;text-align:center;white-space:nowrap}
+table.mx th.mn,table.mx td.mn{text-align:left;position:sticky;left:0;background:var(--card);z-index:1;padding-right:10px}
+table.mx thead th{position:sticky;top:0;background:var(--card);z-index:2;font-weight:500;color:var(--mute);font-size:12px;line-height:1.25}
+table.mx thead th.mn{z-index:3}
+table.mx tr.g td{background:var(--soft);font-weight:700;text-align:left;font-size:12px}
+.cell{width:34px;height:30px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:15px;cursor:pointer;padding:0}
+.cell.r{background:color-mix(in srgb,var(--acc) 18%,transparent)}
+.cell.w{background:var(--acc);color:light-dark(#fff,#0d1520);font-weight:700}
+.cell.ch{box-shadow:0 0 0 2px var(--warn)}
+.rowb{font-size:12px;min-height:28px;padding:0 8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--mute);cursor:pointer;margin-left:6px}
+#print{display:none}
+/* ---------- 練習單（A4 一頁） ---------- */
+@page{size:A4;margin:0}
+.ws{width:210mm;height:296mm;padding:10mm 12mm 9mm;box-sizing:border-box;color:#111;background:#fff;font-size:12pt;line-height:1.5;display:flex;flex-direction:column;break-after:page;overflow:hidden}
+.ws:last-child{break-after:auto}
+.ws .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #111;padding-bottom:2mm}
+.ws h1{font-size:18pt;margin:0}.ws .who{font-size:13pt}
+.ws .top{display:grid;grid-template-columns:1fr 30mm;gap:5mm;margin-top:3mm}
+.ws .task{border:1.5px solid #111;border-radius:3mm;padding:2mm 4mm}
+.ws .task b{font-size:13pt}.ws .task ol{margin:1mm 0 0;padding-left:6mm}
+.ws .qr{text-align:center;font-size:8.5pt;line-height:1.3}.ws .qr svg{width:28mm;height:28mm;display:block;margin:0 auto 1mm}
+.ws .log{width:100%;border-collapse:collapse;margin-top:3mm;font-size:10.5pt}
+.ws .log td,.ws .log th{border:1px solid #111;padding:1mm 2mm;height:8mm;text-align:center}.ws .log th{background:#eee;height:auto}
+.ws .qs{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(4,minmax(0,1fr));border-top:1px solid #111;border-left:1px solid #111;margin-top:3mm}
+.ws .q{border-right:1px solid #111;border-bottom:1px solid #111;padding:2mm 3mm;display:flex;flex-direction:column;font-size:11.5pt;min-height:0}
+.ws .q .qt{display:flex;gap:1.5mm}.ws .q .no{font-weight:700}
+.ws .q .lv{font-size:8.5pt;border:1px solid #888;border-radius:1mm;padding:0 1mm;color:#444;margin-left:1mm;white-space:nowrap;align-self:flex-start}
+.ws .q .opts{display:grid;grid-template-columns:1fr 1fr;gap:0 3mm;font-size:10.5pt;margin:1mm 0 0 4mm}
+.ws .q .sp{flex:1}
+.ws .q .ab{align-self:flex-end;font-size:10pt}.ws .q .ab span{display:inline-block;width:30mm;border-bottom:1px solid #111;margin-left:1mm}
+.ws .ft{font-size:9pt;color:#444;text-align:center;margin-top:1.5mm}
+.ws .fr .nu{border-bottom:1.2px solid #111}
+.key{padding:12mm;background:#fff;color:#111;font-size:11pt}.key h1{font-size:16pt}
+.key table{border-collapse:collapse;width:100%}.key td:nth-child(2){white-space:nowrap}.key td,.key th{border:1px solid #999;padding:1.5mm 2mm;vertical-align:top;text-align:left}
+@media print{.pbar{display:none!important}body{background:#fff}header.top,#main{display:none!important}#print{display:block!important}}
+body.printmode{background:#fff}.pbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px;position:sticky;top:0;background:#fff;z-index:3;color:#111}
+body.printmode header.top,body.printmode #main{display:none}body.printmode #print{display:block;max-width:210mm;margin:0 auto}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><h1>扶助班回家練習・老師後台</h1><span class="mute" id="mode"></span><span style="flex:1"></span>
+<a class="btn" id="pvlink" href="index.html?preview" style="display:inline-flex;align-items:center;text-decoration:none">預覽所有關卡</a>
+<a class="btn" id="stlink" href="index.html" style="display:inline-flex;align-items:center;text-decoration:none">學生頁面</a></div></header>
+<main class="wrap" id="main"><p class="mute">載入中…</p></main>
+<div id="print"></div>
+<script src="config.js"></script>
+<script src="modules.js"></script>
+<script src="mock.js"></script>
+<script src="store.js"></script>
+<script src="qrcode.js"></script>
+<script>
+{
+const L=window.Learn,$=s=>document.querySelector(s),main=$('#main');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DEMO=/[?&]demo\b/.test(location.search);
+let S,students={},progress={},sel=null,edits={},showLow=false,dueTxt='';
+const fmtT=t=>t?new Date(t).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+const BUILT=L.CATALOG.filter(c=>L.MOD[c.id]);
+const name=m=>L.CAT[m]?.name||m;
+/* 一週從週三算起（和學生頁相同） */
+const dkey=t=>{const x=new Date(t);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};
+function weekStart(t=Date.now()){const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()-3+7)%7));return d.getTime();}
+function weekDays(seat){const D=(progress[seat]||{})._days||{},ws=weekStart(),o=[];for(let i=0;i<7;i++){const k=dkey(ws+i*864e5+3600e3);o.push({k,sec:D[k]||0});}return o;}
+
+async function boot(){
+  if(DEMO){$('#pvlink').href='index.html?preview&demo';$('#stlink').href='index.html?demo';}
+  S=await window.StoreReady;
+  $('#mode').textContent=S.mode==='demo'?'示範模式（資料存在這台裝置）':'Firebase 模式';
+  if(S.mode==='firebase'){const u=await S.user();if(!u||u.isAnonymous){main.innerHTML=`<div class="card" style="max-width:460px"><h2>老師登入</h2><p class="mute">用 Firebase 安全規則裡設定的老師 Google 帳號登入。</p><button class="btn p" id="gin">用 Google 登入</button><p class="err" id="ge"></p></div>`;
+    $('#gin').onclick=async()=>{try{await S.signInAdmin();boot();}catch(e){$('#ge').textContent='登入失敗：'+e.message;}};return;}}
+  await load();
+}
+async function load(){
+  if(S.mode==='demo'&&!Object.keys(await S.listStudents()).length)await S.putStudents(window.HOME_MOCK.map(x=>({...x,due:'12/16（三）',createdAt:Date.now()})));
+  try{[students,progress]=await Promise.all([S.listStudents(),S.listProgress()]);}catch(e){main.innerHTML=`<div class="card"><p class="err">讀取失敗：${esc(e.message)}。請確認你的帳號在安全規則裡有讀取權限。</p></div>`;return;}
+  edits={};const d=Object.values(students).find(s=>s.due);dueTxt=d?d.due:'';render();
+}
+function stat(seat){const st=students[seat],pr=progress[seat]||{};const rt=(st.route||[]).filter(m=>L.MOD[m]);
+  let n=0,c=0,time=0,last=0;Object.entries(pr).forEach(([k,p])=>{if(k.startsWith('_'))return;(p.tiers||[]).forEach(t=>{n+=t.n||0;c+=t.c||0;});time+=p.time||0;last=Math.max(last,p.updatedAt||0);});
+  const days=weekDays(seat),act=days.filter(d=>d.sec>=60).length;
+  return{rt,done:rt.filter(m=>pr[m]?.status==='done').length,n,c,acc:n?c/n:null,time,last,days,act};}
+const seatsSorted=()=>Object.keys(students).sort((a,b)=>a-b);
+
+function render(){
+  const seats=seatsSorted(),all=seats.map(stat);
+  main.innerHTML=`
+  <div class="card"><div class="kpis">
+   <div class="kpi"><span class="mute">學生</span><b>${seats.length}</b></div>
+   <div class="kpi"><span class="mute">本週有練習</span><b>${all.filter(x=>x.act>0).length}</b></div>
+   <div class="kpi"><span class="mute">本週達標（3 天）</span><b>${all.filter(x=>x.act>=3).length}</b></div>
+   <div class="kpi"><span class="mute">全班練習答對率</span><b>${(()=>{const n=all.reduce((a,x)=>a+x.n,0),c=all.reduce((a,x)=>a+x.c,0);return n?Math.round(c/n*100)+'%':'—';})()}</b></div></div>
+   <p class="mute" style="margin:8px 0 0">「本週」從週三算起。學生當天在系統練習超過 1 分鐘，就自動算一天。</p></div>
+
+  <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">學生進度</h2>
+   <div class="row"><button class="btn" id="rf">重新整理</button><button class="btn p" id="pall" ${seats.length?'':'disabled'}>列印全部練習單</button><button class="btn" id="pkey" ${seats.length?'':'disabled'}>列印練習單答案</button></div></div>
+   <div class="legend"><span>本週任務外框加粗</span><span style="color:var(--ok)">■ 已完成</span><span style="color:var(--warn)">■ 練習中</span></div>
+   ${seats.length?`<div class="scroll"><table class="t"><tr><th>班級座號</th><th>姓名</th><th>本週（三→二）</th><th>路線</th><th>完成</th><th>答對率</th><th>學習時間</th><th>最後學習</th><th></th></tr>
+   ${seats.map((s,i)=>{const st=students[s],x=all[i],pr=progress[s]||{},wk=st.week||[];return `<tr><td class="n">${esc(s)}</td><td>${esc(st.name)}</td>
+     <td><span class="wd" title="${x.days.map(d=>d.k+' '+Math.round(d.sec/60)+' 分').join('\n')}">${x.days.map(d=>`<i class="${d.sec>=60?'on':''}"></i>`).join('')}</span> ${x.act} 天</td>
+     <td><div class="mods">${(st.route||[]).map(m=>`<span class="${pr[m]?.status==='done'?'d':pr[m]?'l':''} ${wk.includes(m)?'w':''}">${esc(name(m))}</span>`).join('')||'<span class="mute">尚未安排</span>'}</div></td>
+     <td class="n">${x.done}/${x.rt.length}</td><td class="n">${x.acc===null?'—':Math.round(x.acc*100)+'%（'+x.c+'/'+x.n+'）'}</td><td class="n">${Math.round(x.time/60)} 分</td><td class="n">${fmtT(x.last)}</td>
+     <td><div class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn" data-d="${esc(s)}">詳細</button><button class="btn" data-p="${esc(s)}">練習單</button></div></td></tr>`;}).join('')}</table></div>`:'<p class="mute">還沒有學生，請先在下方「學生名單」加入。</p>'}
+  </div>
+  <div class="card hidden" id="detail" hidden></div>
+
+  <div class="card"><h2>安排路線與本週任務</h2>
+   <p class="mute" style="margin:0">點格子切換：空白 → <b>●</b> 放進路線 → <b>★</b> 本週任務（也會在路線裡） → 空白。左邊的「整列」會把這一關一次套用到全部學生。改完按「儲存」。</p>
+   <div class="row" style="margin-top:10px"><label>練習單交回日期 <input id="due" value="${esc(dueTxt)}" placeholder="例如 12/16（三）" style="width:170px"></label>
+    <button class="btn" id="newwk">新的一週：清除所有 ★</button><label class="mute"><input type="checkbox" id="low" ${showLow?'checked':''}> 顯示國小關卡</label>
+    <span style="flex:1"></span><span class="mute" id="dirty"></span><button class="btn p" id="savemx" disabled>儲存</button></div>
+   ${seats.length?`<div class="scroll" style="max-height:70vh;margin-top:10px">${matrix(seats)}</div>`:''}
+  </div>
+
+  <div class="card"><h2>學生名單</h2><p class="mute">一行一位：<b>班級座號 姓名</b>（中間空白或逗號），例如「10422 王小明」。已經有的班級座號只會更新姓名，路線和學習紀錄不變。學生用這裡的姓名登入，要一字不差。</p>
+   <textarea id="roster" placeholder="10422 王小明&#10;11119 李小華"></textarea>
+   <div class="row" style="margin-top:8px"><button class="btn p" id="addst">加入 / 更新</button>${S.mode==='demo'?'<button class="btn" id="clr">清空示範資料</button>':''}<span class="mute" id="rm"></span></div></div>
+
+  <div class="card"><h2>關卡</h2><p class="mute" style="margin:0">目前可以使用的關卡 ${BUILT.length} 個（由原民班的學習系統複製）：${BUILT.filter(c=>c.grade>=6).map(c=>esc(c.name)).join('、')}；另有國小關卡 ${BUILT.filter(c=>c.grade<6).length} 個。高中關卡之後會陸續加入。</p></div>`;
+  $('#rf').onclick=load;
+  $('#pall').onclick=()=>printSheets(seats.filter(s=>(students[s].week||[]).some(m=>L.MOD[m])));
+  $('#pkey').onclick=()=>printKey(seats);
+  main.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>detail(b.dataset.d));
+  main.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>printSheets([b.dataset.p]));
+  $('#addst').onclick=addRoster;
+  if($('#clr'))$('#clr').onclick=async e=>{if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='再按一次確認清空';return;}await S.clearAll();load();};
+  $('#low').onchange=e=>{showLow=e.target.checked;render();};
+  $('#due').oninput=e=>{dueTxt=e.target.value;markDirty();};
+  $('#newwk').onclick=()=>{seats.forEach(s=>{const v=cur(s);v.week=[];});render();markDirty();};
+  bindMatrix();$('#savemx').onclick=saveMatrix;markDirty();
+  if(sel&&students[sel])detail(sel);
+}
+
+/* ---------- 路線勾選表：列 = 關卡，欄 = 學生 ---------- */
+function cur(seat){if(!edits[seat]){const st=students[seat];edits[seat]={route:[...(st.route||[])],week:[...(st.week||[])]};}return edits[seat];}
+function stateOf(seat,m){const v=edits[seat]||students[seat];return (v.week||[]).includes(m)?2:(v.route||[]).includes(m)?1:0;}
+function origOf(seat,m){const v=students[seat];return (v.week||[]).includes(m)?2:(v.route||[]).includes(m)?1:0;}
+function setState(seat,m,k){const v=cur(seat);v.route=v.route.filter(x=>x!==m);v.week=v.week.filter(x=>x!==m);
+  if(k>=1){const ord=BUILT.map(c=>c.id);v.route.push(m);v.route.sort((a,b)=>ord.indexOf(a)-ord.indexOf(b));}if(k===2)v.week.push(m);}
+const SYM=['','●','★'];
+function matrix(seats){const rows=BUILT.filter(c=>showLow||c.grade>=6);let g=-1,h='';
+  h+=`<table class="mx"><thead><tr><th class="mn">關卡</th>${seats.map(s=>`<th>${esc(s)}<br>${esc(students[s].name)}</th>`).join('')}</tr></thead><tbody>`;
+  rows.forEach(c=>{if(c.grade!==g){g=c.grade;h+=`<tr class="g"><td class="mn">${L.GN[g]}</td><td colspan="${seats.length}"></td></tr>`;}
+    h+=`<tr><td class="mn">${esc(c.name)}<button class="rowb" data-row="${c.id}">整列</button></td>${seats.map(s=>{const k=stateOf(s,c.id);return `<td><button class="cell ${['','r','w'][k]} ${k!==origOf(s,c.id)?'ch':''}" data-s="${esc(s)}" data-m="${c.id}" aria-label="${esc(students[s].name)} ${esc(c.name)}">${SYM[k]}</button></td>`;}).join('')}</tr>`;});
+  return h+'</tbody></table>';}
+function bindMatrix(){
+  main.querySelectorAll('.cell').forEach(b=>b.onclick=()=>{const s=b.dataset.s,m=b.dataset.m,k=(stateOf(s,m)+1)%3;setState(s,m,k);
+    b.className='cell '+['','r','w'][k]+(k!==origOf(s,m)?' ch':'');b.textContent=SYM[k];markDirty();});
+  main.querySelectorAll('[data-row]').forEach(b=>b.onclick=()=>{const m=b.dataset.row,seats=seatsSorted();
+    const k=(Math.min(...seats.map(s=>stateOf(s,m)))+1)%3;seats.forEach(s=>setState(s,m,k));render();markDirty();});
+}
+function changedSeats(){return Object.keys(edits).filter(s=>{const a=edits[s],b=students[s];return a.route.join()!==(b.route||[]).join()||a.week.slice().sort().join()!==(b.week||[]).slice().sort().join();});}
+function markDirty(){const n=changedSeats().length,dueCh=dueTxt!==(Object.values(students).find(s=>s.due)?.due||'');
+  if(!$('#savemx'))return;$('#savemx').disabled=!(n||dueCh);$('#dirty').textContent=n||dueCh?`有 ${n} 位學生的路線${dueCh?'和交回日期':''}還沒儲存`:'';}
+async function saveMatrix(){const b=$('#savemx');b.disabled=true;b.textContent='儲存中…';
+  const arr=seatsSorted().map(s=>{const v=edits[s]||students[s];return{...students[s],route:v.route||[],week:v.week||[],due:dueTxt.trim(),updatedAt:Date.now()};});
+  try{await S.putStudents(arr);await load();}catch(e){b.textContent='儲存';b.disabled=false;$('#dirty').textContent='儲存失敗：'+e.message;}}
+
+async function addRoster(){
+  const lines=$('#roster').value.split(/\n/).map(x=>x.trim()).filter(Boolean);const arr=[],bad=[];
+  lines.forEach(x=>{const m=x.match(/^(\d{5})[\s,，、\t]+(.+)$/);if(!m){bad.push(x);return;}const seat=m[1],nm=m[2].trim().slice(0,20);
+    const old=students[seat];arr.push(old?{...old,name:nm}:{seat,name:nm,route:[],week:[],due:dueTxt.trim(),createdAt:Date.now()});});
+  if(!arr.length){$('#rm').textContent=bad.length?'看不懂：'+bad.join('、'):'請輸入名單。';return;}
+  try{await S.putStudents(arr);$('#rm').textContent=`已加入或更新 ${arr.length} 位。`+(bad.length?' 看不懂的行：'+bad.join('、'):'');await load();}catch(e){$('#rm').textContent='失敗：'+e.message;}
+}
+
+async function detail(seat){
+  sel=seat;const st=students[seat],pr=progress[seat]||{};const box=$('#detail');box.hidden=false;const x=stat(seat);
+  const logs=await S.listLogs(seat,25).catch(()=>[]);
+  const label=e=>({login:'登入',start:'開始關卡',answer:e.ok?'答對':'答錯',tier:'通過一層練習',exit:e.ok?'出場券過關':'出場券未過'}[e.k]||e.k);
+  box.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(st.seat)} ${esc(st.name)}</h2><div class="row"><button class="btn" id="del">刪除這位學生</button><button class="btn" id="dx">關閉</button></div></div>
+   <p>本週練習：${x.days.map(d=>`${d.k.slice(5).replace('-','/')} ${d.sec>=60?'✓ '+Math.round(d.sec/60)+' 分':'—'}`).join('　')}</p>
+   <h3>路線上的關卡</h3><div class="scroll"><table class="t"><tr><th>關卡</th><th>本週</th><th>狀態</th><th>基礎</th><th>進階</th><th>挑戰</th><th>出場券</th><th>時間</th></tr>
+   ${(st.route||[]).map(m=>{const p=pr[m];const t=i=>p?.tiers?.[i]?`${p.tiers[i].c}/${p.tiers[i].n}${p.tiers[i].passed?' ✓':''}`:'—';
+     return `<tr><td>${esc(name(m))}</td><td>${(st.week||[]).includes(m)?'★':''}</td><td>${p?.status==='done'?'<span class="tag ok">完成</span>':p?'<span class="tag warn">練習中</span>':'<span class="tag">還沒開始</span>'}</td>
+     <td class="n">${t(0)}</td><td class="n">${t(1)}</td><td class="n">${t(2)}</td><td class="n">${p?`${p.exit?.tries||0} 次${p.exit?.passed?' ✓':''}`:'—'}</td><td class="n">${p?Math.round((p.time||0)/60)+' 分':'—'}</td></tr>`;}).join('')||'<tr><td colspan="8" class="mute">尚未安排路線</td></tr>'}</table></div>
+   <h3>最近紀錄</h3>${logs.length?`<table class="t"><tr><th>時間</th><th>事件</th><th>關卡</th><th>內容</th></tr>${logs.map(e=>`<tr><td class="n">${fmtT(e.t)}</td><td>${label(e)}</td><td>${e.m?esc(name(e.m)):''}</td><td class="mute">${e.k==='answer'?`寫「${esc(e.a)}」，正解 ${esc(e.q)}`:''}</td></tr>`).join('')}</table>`:'<p class="mute">還沒有紀錄。</p>'}`;
+  $('#dx').onclick=()=>{box.hidden=true;sel=null;};
+  $('#del').onclick=async e=>{if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='再按一次確認刪除（學習紀錄也會刪除）';return;}await S.removeStudent(seat);sel=null;load();};
+  box.scrollIntoView({behavior:'smooth'});
+}
+
+/* ---------- 每週練習單：一人一張 A4，本週任務的題目 8 題，數字依班級座號和這一週產生 ---------- */
+function hash(str){let h=2166136261;for(const c of String(str)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;}
+function plan(mods){ // 8 題分給本週任務，由易到難
+  if(!mods.length)return[];if(mods.length===1)return [0,0,0,1,1,1,2,2].map(t=>[mods[0],t]);
+  const ms=mods.slice(0,4),per=Math.floor(8/ms.length),out=[];const tiersFor=n=>n>=4?[0,0,1,2]:n===3?[0,1,2]:[0,1];
+  ms.forEach((m,i)=>{const n=per+(i<8%ms.length?1:0);tiersFor(n).slice(0,n).forEach(t=>out.push([m,t]));});
+  return out.sort((a,b)=>a[1]-b[1]);}
+function sheetQs(seat){const st=students[seat];const mods=(st.week||[]).filter(m=>L.MOD[m]);const wk=st.due||dkey(weekStart()); // 同一個交回日期，重印題目不變
+  return plan(mods).map(([m,t],i)=>({m,t,q:L.makeQ(m,t,hash(seat+'|'+wk+'|'+i)%2000000000+1)}));}
+function studentURL(seat){const u=new URL('index.html',location.href);u.search=(DEMO?'?demo&':'?')+'s='+seat;u.hash='';return u.href;}
+function qrSVG(text){try{const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:4,margin:0,scalable:true});}catch(e){return '';}}
+function sheet(seat){const st=students[seat],qs=sheetQs(seat);const mods=(st.week||[]).filter(m=>L.MOD[m]);
+  const qh=(x,i)=>`<div class="q"><div class="qt"><span class="no">${i+1}.</span><span style="flex:1">${x.q.h}</span><span class="lv">${L.TIERS[x.t]}${mods.length>1?'・'+esc(name(x.m)):''}</span></div>
+    ${x.q.mc?`<div class="opts">${x.q.mc.map((o,k)=>`<span>(${'ABCD'[k]}) ${o}</span>`).join('')}</div>`:''}<div class="sp"></div><div class="ab">答：<span></span></div></div>`;
+  return `<section class="ws"><div class="hd"><h1>回家練習單</h1><div class="who">${esc(st.seat)}　${esc(st.name)}　${st.due?'交回：'+esc(st.due):''}</div></div>
+   <div class="top"><div class="task"><b>本週任務</b>（先用手機看觀念和例題，再寫下面的題目）
+     <ol>${mods.map(m=>`<li>${esc(name(m))}：完成三層練習和出場券</li>`).join('')||'<li>老師還沒有指定本週任務</li>'}</ol>
+     <table class="log"><tr><th style="width:12%">次</th><th>日期</th><th>練習的關卡</th><th style="width:18%">分鐘</th></tr>${[1,2,3].map(n=>`<tr><td>${n}</td><td></td><td></td><td></td></tr>`).join('')}</table></div>
+    <div class="qr">${qrSVG(studentURL(seat))}掃描進入<br>登入：${esc(st.seat)}</div></div>
+   <div class="qs">${qs.map(qh).join('')}${Array.from({length:Math.max(0,8-qs.length)},()=>'<div class="q"></div>').join('')}</div>
+   <div class="ft">一週練 3 次、每次 10～15 分鐘就達標。寫完的練習單請在交回日期的上課時交給老師。</div></section>`;}
+function showPrint(html,title){$('#print').innerHTML=`<div class="pbar"><button class="btn p" id="pp">列印 / 另存 PDF</button><button class="btn" id="pb">返回後台</button><span>${title}・列印時紙張選 A4、邊界選「無」，並勾選「背景圖形」。</span></div>${html}`;
+  document.body.classList.add('printmode');window.scrollTo(0,0);
+  $('#pp').onclick=()=>{try{window.print();}catch{}};$('#pb').onclick=()=>{document.body.classList.remove('printmode');$('#print').innerHTML='';};}
+function printSheets(seats){showPrint(seats.filter(s=>students[s]).map(sheet).join(''),`練習單 ${seats.length} 張`);}
+function printKey(seats){const rows=seats.filter(s=>students[s]).map(s=>{const qs=sheetQs(s);return `<tr><td>${esc(s)}</td><td>${esc(students[s].name)}</td>${qs.map((x,i)=>`<td>${i+1}. ${x.q.mc?'('+'ABCD'[x.q.ans]+') ':''}${x.q.mc?'':esc(x.q.key)}</td>`).join('')||'<td colspan="8">沒有本週任務</td>'}</tr>`;}).join('');
+  showPrint(`<div class="key"><h1>回家練習單答案${dueTxt?'（交回 '+esc(dueTxt)+'）':''}</h1><table><tr><th>班級座號</th><th>姓名</th>${[1,2,3,4,5,6,7,8].map(n=>`<th>第 ${n} 題</th>`).join('')}</tr>${rows}</table>
+   <p style="font-size:9pt;color:#555">練習單的數字依班級座號和交回日期產生：交回日期不變，重印的題目就一樣；改了交回日期，就會換新題目。</p></div>`,'練習單答案');}
+boot();
+}
+</script>
+</body>
+</html>
