@@ -1287,7 +1287,7 @@ function gridPic(Rg,lines=[],pts=[],extra='',W=300){const U=W/(2*Rg+2),O=W/2,X=v
       const cands=[.9,.78,.66,.54,.42,.3,.18,.1].map(t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]).filter(([x,y])=>Math.abs(x)<L-.6&&Math.abs(y)<L-.6);
       const score=p=>Math.min(...segs.map((s,j)=>j===i||!s?9:dist(p,s)),...placed.map(q=>Math.hypot(p[0]-q[0],p[1]-q[1])/1.6),9);
       const best=(cands.length?cands:[[a[0]+(b[0]-a[0])*.5,a[1]+(b[1]-a[1])*.5]]).reduce((p,q)=>score(q)>score(p)?q:p);placed.push(best);
-      g+=`<text x="${X(best[0])+5}" y="${Y(best[1])-5}" font-size="14" font-weight="700" fill="${l.col||'#d23c3c'}" paint-order="stroke" stroke="#fff" stroke-width="4">${l.lab}</text>`;}
+      g+=`<text x="${X(best[0])+4}" y="${Y(best[1])-4}" font-size="21" font-weight="800" fill="${l.col||'#d23c3c'}" paint-order="stroke" stroke="#fff" stroke-width="5">${l.lab}</text>`;}
     else g+=`<text x="${Math.min(X(b[0])+3,W-36)}" y="${Math.min(Math.max(Y(b[1])+(b[1]>0?14:-5),12),W-4)}" font-size="13" font-weight="700" fill="${l.col||'#d23c3c'}" paint-order="stroke" stroke="#fff" stroke-width="3">${l.lab}</text>`;});
   pts.forEach(p=>{g+=`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4.5" fill="${p.col||'#2f6fdb'}"/>`+(p.lab?`<text x="${X(p.x)+6}" y="${Y(p.y)-6}" font-size="13" font-weight="700" fill="${p.col||'#2f6fdb'}">${p.lab}</text>`:'');});
   return `<svg viewBox="0 0 ${W} ${W}" class="wsvg sq" style="overflow:hidden">${g}${typeof extra==='function'?extra(X,Y):extra}</svg>`;}
