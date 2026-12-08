@@ -43,6 +43,8 @@ const CATALOG=[
  ['G-center','三角形的心',8,[61,62]],
  ['N-quadfn','二次函數的圖形',8,[63]],
  ['S-stat','統計與機率',8,[64,65]],
+ ['H-slope','斜率',9,[]],
+ ['H-ptslope','點斜式',9,[]],
 ].map(([id,name,grade,qs])=>({id,name,grade,qs}));
 const CAT={};CATALOG.forEach(c=>CAT[c.id]=c);
 const Q2M={};CATALOG.forEach(c=>c.qs.forEach(q=>Q2M[q]=c.id));
@@ -1263,6 +1265,175 @@ addTabs('G-center','三種心',[
  {label:'直角三角形的外心',w:{init:()=>({}),render(){const A=[80,180],B=[340,180],C=[80,40],O=[(B[0]+C[0])/2,(B[1]+C[1])/2],R0=Math.hypot(B[0]-C[0],B[1]-C[1])/2;
    return `<svg viewBox="0 ${Math.round(O[1]-R0-8)} 440 ${Math.round(2*R0+16)}" class="wsvg"><circle cx="${O[0]}" cy="${O[1]}" r="${R0}" fill="none" stroke="#4f8fd8" stroke-dasharray="5 4"/><polygon points="${A} ${B} ${C}" fill="#eef3fb" stroke="#333" stroke-width="2"/><rect x="80" y="166" width="14" height="14" fill="none" stroke="#333"/><circle cx="${O[0]}" cy="${O[1]}" r="6" fill="#d23c3c"/><text x="${O[0]+10}" y="${O[1]-6}" font-size="15">外心</text></svg>
    <p class="wmsg">直角三角形的外心剛好在<b>斜邊的中點</b>，外接圓的半徑 = 斜邊 ÷ 2。兩股 6、8 → 斜邊 10 → 半徑 5。</p>`;},controls(){return '';},act(){}}}]);
+
+
+/* ================= 高一：直線方程式（扶助班回家練習 12/8 新增） ================= */
+/* 坐標格圖：lines = [{p:[x,y], m:分數 或 'v'(鉛直), col, lab, w, dash}]，pts = [{x,y,lab,col}] */
+function gridPic(Rg,lines=[],pts=[],extra='',W=300){const U=W/(2*Rg+2),O=W/2,X=v=>O+v*U,Y=v=>O-v*U;let g='';
+  for(let i=-Rg;i<=Rg;i++)g+=`<line x1="${X(i)}" y1="${Y(Rg+.5)}" x2="${X(i)}" y2="${Y(-Rg-.5)}" stroke="#e5e8ee"/><line x1="${X(-Rg-.5)}" y1="${Y(i)}" x2="${X(Rg+.5)}" y2="${Y(i)}" stroke="#e5e8ee"/>`;
+  g+=`<line x1="${X(-Rg-.5)}" y1="${O}" x2="${X(Rg+.5)}" y2="${O}" stroke="#666"/><line x1="${O}" y1="${Y(Rg+.5)}" x2="${O}" y2="${Y(-Rg-.5)}" stroke="#666"/><text x="${X(Rg+.5)-4}" y="${O-5}" font-size="12" fill="#666">x</text><text x="${O+5}" y="${Y(Rg+.5)+11}" font-size="12" fill="#666">y</text>`;
+  const L=Rg+.5;
+  lines.forEach(l=>{let a,b;
+    if(l.m==='v'){a=[l.p[0],-L];b=[l.p[0],L];}
+    else{const k=l.m.n/l.m.d,f=x=>l.p[1]+k*(x-l.p[0]);const c=[];[[-L,f(-L)],[L,f(L)]].forEach(p=>c.push(p));if(k){c.push([l.p[0]+(-L-l.p[1])/k,-L]);c.push([l.p[0]+(L-l.p[1])/k,L]);}
+      const ins=c.filter(([x,y])=>Math.abs(x)<=L+1e-9&&Math.abs(y)<=L+1e-9).sort((p,q)=>p[0]-q[0]);a=ins[0];b=ins[ins.length-1];}
+    if(!a||!b)return;g+=`<line x1="${X(a[0])}" y1="${Y(a[1])}" x2="${X(b[0])}" y2="${Y(b[1])}" stroke="${l.col||'#d23c3c'}" stroke-width="${l.w||2.5}" ${l.dash?'stroke-dasharray="6 4"':''}/>`;
+    if(l.lab){const e=b;g+=`<text x="${Math.min(X(e[0])+3,W-36)}" y="${Math.min(Math.max(Y(e[1])+(e[1]>0?14:-5),12),W-4)}" font-size="13" font-weight="700" fill="${l.col||'#d23c3c'}" paint-order="stroke" stroke="#fff" stroke-width="3">${l.lab}</text>`;}});
+  pts.forEach(p=>{g+=`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4.5" fill="${p.col||'#2f6fdb'}"/>`+(p.lab?`<text x="${X(p.x)+6}" y="${Y(p.y)-6}" font-size="13" font-weight="700" fill="${p.col||'#2f6fdb'}">${p.lab}</text>`:'');});
+  return `<svg viewBox="0 0 ${W} ${W}" class="wsvg sq" style="overflow:hidden">${g}${typeof extra==='function'?extra(X,Y):extra}</svg>`;}
+const pt=(x,y)=>`(${neg(x)}, ${neg(y)})`;
+const slopeOf=(x1,y1,x2,y2)=>R(y2-y1,x2-x1);
+/* 減一個數的寫法：y − 3、y + 2、y */
+const minus=(v,n)=>n===0?v:n<0?`${v} + ${-n}`:`${v} − ${n}`;
+const mh=m=>m.d===1?(m.n===1?'':m.n===-1?'−':neg(m.n)):fh(m);
+const ptSlopeTxt=(x0,y0,m)=>`${minus('y',y0)} = ${mh(m)}(${minus('x',x0)})`;
+/* 一般式 ax + by + c = 0 的標準形（最簡整數、x 係數為正） */
+function stdForm(a,b,c){const g=gcd(gcd(a,b),c)||1;a/=g;b/=g;c/=g;if(a<0||(a===0&&b<0)){a=-a;b=-b;c=-c;}return[a,b,c];}
+function genTxt(a,b,c){const t=[];const term=(k,v)=>{if(!k)return;const s=Math.abs(k)===1&&v?'':Math.abs(k);t.push((t.length?(k<0?' − ':' + '):(k<0?'−':''))+s+v);};term(a,'x');term(b,'y');term(c,'');return(t.join('')||'0')+' = 0';}
+function lineThrough(x0,y0,m){return stdForm(m.n,-m.d,m.d*y0-m.n*x0);} // q(y − y0) = p(x − x0)
+
+/* 斜率的作答（一律要最簡分數） */
+function slopeCheck(m){return str=>{const p=parseNum(str);if(!p)return{ok:false,note:'看不懂這個寫法，分數請寫成 -3/2（負號寫在最前面）。'};
+  if(eq(p.v,m)){if(!p.raw){if(m.d!==1)return{ok:false,note:`數值對了，但斜率要寫成最簡分數 ${ftxt(m).replace('−','-')}，不要用小數。`};return{ok:true};}
+    if(gcd(p.raw[0],p.raw[1])>1)return{ok:false,note:`數值對了，但還沒約分：要化成最簡分數 ${ftxt(m).replace('−','-')}。`};
+    if(p.raw[1]<0)return{ok:false,note:`數值對了，但負號要寫在分子（最前面）：${ftxt(m).replace('−','-')}。`};return{ok:true};}
+  if(m.n&&eq(p.v,R(m.d,m.n)))return{ok:false,note:'分子分母顛倒了：斜率是 Δy ÷ Δx（上下的變化 ÷ 左右的變化）。'};
+  if(eq(p.v,R(-m.n,m.d)))return{ok:false,note:'正負號錯了：分子、分母相減的順序要一樣（都用同一點減另一點）。'};return{ok:false};};}
+
+/* 方程式讀取：回傳 左邊 − 右邊 的 x、y、常數係數 */
+function parseEq(str){let s=norm(str).replace(/\s/g,'').replace(/X/g,'x').replace(/Y/g,'y').replace(/\((-?\d+\/\d+)\)/g,'$1');
+  const sides=s.split('=');if(sides.length!==2||!sides[0]||!sides[1])return null;const out={A:R(0),B:R(0),C:R(0),frac:false,right:false};
+  for(let k=0;k<2;k++){let t=sides[k];if(!/^[-+]/.test(t))t='+'+t;const terms=t.match(/[-+][^-+]+/g);if(!terms||terms.join('')!==t)return null;
+    for(const tm of terms){const m=tm.match(/^([-+])(\d+(?:\/\d+)?)?([xy])?$/);if(!m||(!m[2]&&!m[3]))return null;let c=m[2]?(m[2].includes('/')?R(+m[2].split('/')[0],+m[2].split('/')[1]):R(+m[2])):R(1);
+      if(c.d!==1)out.frac=true;if(m[1]==='-')c=R(-c.n,c.d);if(k===1){c=R(-c.n,c.d);if(c.n)out.right=true;}
+      const key=m[3]==='x'?'A':m[3]==='y'?'B':'C';out[key]=add(out[key],c);}}
+  return out;}
+/* 一般式的作答（嚴格：最簡整數、全部移到左邊、x 係數為正）；simple：水平／鉛直線也接受 x = h、y = k */
+function lineCheck(a,b,c,{simple=false}={}){return str=>{const p=parseEq(str);if(!p)return{ok:false,note:'看不懂這個寫法，請寫成像 2x-3y+8=0 這樣（x、y 的係數寫在字母前面）。'};
+  const {A,B,C}=p;if(!A.n&&!B.n)return{ok:false,note:'看不懂這個寫法，式子裡要有 x 或 y。'};
+  const T=[R(a),R(b),R(c)],S=[A,B,C];const prop=(i,j)=>eq(mul(S[i],T[j]),mul(S[j],T[i]));
+  const same=prop(0,1)&&prop(0,2)&&prop(1,2);
+  if(same){
+    if(simple){const s=norm(str).replace(/\s/g,'');if(/^(x|y)=-?\d+$/.test(s))return{ok:true};}
+    if(p.frac)return{ok:false,note:'是同一條直線，但還有分數：要兩邊同乘分母，化成整數係數。'};
+    if(p.right)return{ok:false,note:'是同一條直線，但還沒整理好：要把右邊的項全部移到左邊，寫成 ax + by + c = 0。'};
+    const g=gcd(gcd(A.n,B.n),C.n);if(g>1)return{ok:false,note:`是同一條直線，但還沒化簡：a、b、c 可以同除以 ${g}。`};
+    if(A.n<0||(!A.n&&B.n<0))return{ok:false,note:'是同一條直線，但 x 的係數要是正的：兩邊同乘 −1。'};
+    return{ok:true};}
+  if(prop(0,1))return{ok:false,note:'方向（斜率）對了，但沒有通過題目的點：常數項錯了，檢查移項有沒有變號、分配律有沒有乘到每一項。'};
+  return{ok:false,note:'斜率不對：檢查分子分母有沒有顛倒、正負號、同乘分母時每一項有沒有乘到。'};};}
+/* 點斜式的作答：y − y0 = m(x − x0)，一定要用題目給的點 */
+function ptSlopeCheck(x0,y0,m){return str=>{let s=norm(str).replace(/\s/g,'').replace(/X/g,'x').replace(/Y/g,'y').replace(/=\((-?\d+\/\d+)\)/,'=$1');
+  let mm=s.match(/^y(?:([-+])(\d+))?=(-?)(\d+(?:\/\d+)?)?\(x(?:([-+])(\d+))?\)$/);
+  if(!mm){const m2=s.match(/^y(?:([-+])(\d+))?=(-?)(\d+(?:\/\d+)?)?x$/);if(m2)mm=[m2[0],m2[1],m2[2],m2[3],m2[4],undefined,undefined];}
+  if(!mm)return{ok:false,note:'看不懂這個寫法，請寫成像 y-3=2(x+1) 這樣；斜率是分數就寫 y-3=2/3(x+1)。'};
+  const py=mm[1]?(mm[1]==='-'?+mm[2]:-mm[2]):0,px=mm[5]?(mm[5]==='-'?+mm[6]:-mm[6]):0;
+  let k=mm[4]?(mm[4].includes('/')?R(+mm[4].split('/')[0],+mm[4].split('/')[1]):R(+mm[4])):R(1);if(mm[3]==='-')k=R(-k.n,k.d);
+  const raw=mm[4]&&mm[4].includes('/')?mm[4].split('/').map(Number):null;
+  if(!eq(k,m)){if(m.n&&eq(k,R(m.d,m.n)))return{ok:false,note:'斜率的分子分母顛倒了。'};if(eq(k,R(-m.n,m.d)))return{ok:false,note:'斜率的正負號錯了。'};return{ok:false,note:'斜率不對。'};}
+  if(raw&&gcd(raw[0],raw[1])>1)return{ok:false,note:`式子的結構對了，但斜率還沒約分：要寫 ${ftxt(m).replace('−','-')}。`};
+  if(px===x0&&py===y0)return{ok:true};
+  if(px===y0&&py===x0)return{ok:false,note:'x、y 放反了：x 坐標放在 (x − x₀)，y 坐標放在 y − y₀。'};
+  if(Math.abs(px)===Math.abs(x0)&&Math.abs(py)===Math.abs(y0))return{ok:false,note:`點的正負號錯了：點是 ${pt(x0,y0)}，要寫成 ${ptSlopeTxt(x0,y0,m).replace(/<[^>]+>/g,'')}（點斜式裡是「減」掉點的坐標${x0<0||y0<0?'，減掉負數等於加上正數':''}）。`};
+  return{ok:false,note:`要用題目給的點 ${pt(x0,y0)} 代入。`};};}
+const FMT_EQ='一般式寫成 <b>2x-3y+8=0</b>（全部移到左邊、最簡整數、x 的係數為正）';
+const FMT_PS='點斜式寫成 <b>y-3=2(x+1)</b>，斜率是分數寫 <b>y-3=2/3(x+1)</b>';
+const FMT_M='斜率寫成最簡分數，例如 <b>-3/2</b>（負號寫在最前面）或整數 <b>2</b>';
+const SLOPE_POOL=[[1,1],[2,1],[3,1],[1,2],[1,3],[2,3],[3,2],[3,4],[4,3]];
+function twoPts(r,lo,hi,needNeg){for(let t=0;t<200;t++){const [p,q]=pick(r,SLOPE_POOL),s=r()<.5?-1:1,k=ri(r,1,2);const x1=ri(r,lo,hi),y1=ri(r,lo,hi);const x2=x1+q*k,y2=y1+s*p*k;
+  if(x2<lo||x2>hi||y2<lo||y2>hi)continue;if(needNeg&&Math.min(x1,y1,x2,y2)>=0)continue;if(!needNeg&&Math.min(x1,y1,x2,y2)<0)continue;
+  return r()<.5?[x1,y1,x2,y2]:[x2,y2,x1,y1];}return[1,2,4,8];}
+const LC=['#d23c3c','#2f6fdb','#1f9d55','#8e44ad'];
+const SUB=['₁','₂','₃'];
+
+MOD['H-slope']={
+  goal:'會用兩點求斜率（化成最簡分數），看直線的方向判斷斜率的正負，並比較斜率的大小。',
+  wrong:{h:'常見的錯：A(1, 2)、B(4, 8) 的斜率寫成 3/6；或 C(−2, 3)、D(2, −5) 算成 (−5 − 3) ÷ (−2 − 2)，分子分母減的順序不一樣。',why:'斜率是「上下的變化 ÷ 左右的變化」，Δy 在分子、Δx 在分母；分子分母都要用同一點減另一點，順序一樣才不會差一個負號。'},
+  concept:['斜率 m = Δy ÷ Δx = (y₂ − y₁) ÷ (x₂ − x₁)：上下的變化 ÷ 左右的變化。','兩點相減的順序要一樣：分子用 B 減 A，分母也用 B 減 A。','往右上 m > 0；往右下 m < 0；水平線 m = 0；鉛直線 Δx = 0，斜率不存在。','比大小：正的 > 0 > 負的。都往右上時，越陡斜率越大；都往右下時，越陡斜率越小（越負）。','答案要化成最簡分數，負號寫在最前面。'],
+  widget:tabbed([
+   {label:'數格子',w:{init:()=>({bx:3,by:3}),printState:()=>({bx:3,by:3}),
+     render(s){const ax=-2,ay=-1,dx=s.bx-ax,dy=s.by-ay;const pic=gridPic(6,dx?[{p:[ax,ay],m:R(dy,dx),col:'#bbb',w:1.5}]:[{p:[ax,ay],m:'v',col:'#bbb',w:1.5}],[{x:ax,y:ay,lab:'A'},{x:s.bx,y:s.by,lab:'B',col:'#d23c3c'}],
+       (X,Y)=>`<line x1="${X(ax)}" y1="${Y(ay)}" x2="${X(s.bx)}" y2="${Y(ay)}" stroke="#e06c00" stroke-width="3"/><line x1="${X(s.bx)}" y1="${Y(ay)}" x2="${X(s.bx)}" y2="${Y(s.by)}" stroke="#1f9d55" stroke-width="3"/>`);
+       const m=dx?R(dy,dx):null;
+       return `<div class="graphwrap">${pic}<div><p class="wmsg">A${pt(ax,ay)} → B${pt(s.bx,s.by)}</p><p class="wmsg"><b style="color:#e06c00">Δx = ${neg(s.bx)} − (${neg(ax)}) = ${neg(dx)}</b>（左右）<br><b style="color:#1f9d55">Δy = ${neg(s.by)} − (${neg(ay)}) = ${neg(dy)}</b>（上下）</p>
+        <p class="wmsg">${m?`斜率 m = ${F(neg(dy),neg(dx))} = <b>${fh(m)}</b>`:'Δx = 0，分母是 0：<b>斜率不存在</b>（鉛直線）'}</p></div></div>`;},
+     controls(s){return `<div class="wctl">移動 B：<button class="chip" data-act="x" data-v="-1">←</button><button class="chip" data-act="x" data-v="1">→</button><button class="chip" data-act="y" data-v="1">↑</button><button class="chip" data-act="y" data-v="-1">↓</button></div>`;},
+     act(s,a,v){if(a==='x')s.bx=Math.max(-6,Math.min(6,s.bx+ +v));else s.by=Math.max(-6,Math.min(6,s.by+ +v));}}},
+   {label:'四種方向',w:{init:()=>({k:0}),printState:()=>({k:0}),
+     render(s){const T=[[R(2,3),'往右上：m > 0'],[R(-3,2),'往右下：m < 0'],[R(0),'水平：m = 0'],['v','鉛直：斜率不存在']][s.k];
+       return `<div class="graphwrap">${gridPic(5,[{p:[0,0],m:T[0],w:3}])}<p class="wmsg"><b>${T[1]}</b><br>${['從左往右走，越走越高，Δy 和 Δx 同號。','從左往右走，越走越低，Δy 和 Δx 異號。','往右走時高度不變，Δy = 0，所以 m = 0。','左右沒有變化，Δx = 0，分母是 0，斜率不存在。'][s.k]}</p></div>`;},
+     controls(s){return `<div class="wctl">${chips('k',[0,1,2,3],s.k,v=>['m > 0','m < 0','m = 0','m 不存在'][v])}</div>`;},act(s,a,v){s.k=+v;}}},
+   {label:'比大小',w:{init:()=>({k:'all'}),printState:()=>({k:'all'}),
+     render(s){const all=[[3,1],[1,1],[1,3],[0,1],[-1,3],[-1,1],[-3,1]];const show=all.filter(([n])=>s.k==='all'||(s.k==='pos'?n>0:n<0));
+       const cols=['#8b0000','#d23c3c','#f08080','#888','#87b5f0','#2f6fdb','#0b2e75'];
+       const lines=show.map(([n,d])=>({p:[0,0],m:R(n,d),col:cols[all.findIndex(q=>q[0]===n&&q[1]===d)],lab:fh(R(n,d)).replace(/<[^>]+>/g,'').replace(/(\d)(\d)$/,'$1/$2')}));
+       const msg={all:'由上往下看右半邊：斜率 3 > 1 > 1/3 > 0 > −1/3 > −1 > −3。正的一定比負的大。',pos:'都往右上（m > 0）：越陡越大，3 > 1 > 1/3。',neg:'都往右下（m < 0）：越陡越小（越負），−1/3 > −1 > −3。'}[s.k];
+       return `<div class="graphwrap">${gridPic(4,lines)}<p class="wmsg">${msg}</p></div>`;},
+     controls(s){return `<div class="wctl">${chips('k',['all','pos','neg'],s.k,v=>({all:'全部',pos:'只看正的',neg:'只看負的'}[v]))}</div>`;},act(s,a,v){s.k=v;}}},
+   {label:'相減順序',w:stepper([
+     {label:'B 減 A',q:'A(−1, 4)、B(3, −2) 的斜率',steps:['分子、分母都用 B 減 A：m = (−2 − 4) ÷ (3 − (−1))','= −6 ÷ 4','約分：m = −3/2'],note:'改用 A 減 B：(4 − (−2)) ÷ (−1 − 3) = 6 ÷ (−4) = −3/2，答案一樣。'},
+     {label:'順序不一樣（錯）',q:'錯誤示範：分子 B 減 A、分母 A 減 B',steps:['分子：−2 − 4 = −6','分母：−1 − 3 = −4（順序反了！）','−6 ÷ (−4) = 3/2 ✗'],note:'正負號錯了：分子分母相減的順序一定要一樣。'}])}
+  ]),
+  example:{q:'求 A(−1, 4)、B(3, −2) 兩點連線的斜率。',steps:['Δy = −2 − 4 = −6（往下 6 格）','Δx = 3 − (−1) = 4（往右 4 格）','m = −6/4，約分成最簡分數：m = −3/2。']},
+  tiers:[
+   r=>{if(r()<.35){const k=pick(r,[0,1,2,3]);const x0=ri(r,-2,2),y0=ri(r,-2,2);const m=[pick(r,[R(1),R(2),R(1,2),R(2,3)]),pick(r,[R(-1),R(-2),R(-1,2),R(-3,2)]),R(0),'v'][k];
+       const opts=['m > 0','m < 0','m = 0','m 不存在'];return{h:`下圖直線的斜率是？${gridPic(5,[{p:[x0,y0],m,w:3}])}`,mc:opts,ans:k,key:opts[k],hint:'從左往右看：往上 m > 0、往下 m < 0、水平 m = 0、鉛直不存在。'};}
+     const [x1,y1,x2,y2]=twoPts(r,0,9,false),m=slopeOf(x1,y1,x2,y2);return{h:`求 A${pt(x1,y1)}、B${pt(x2,y2)} 兩點連線的斜率。`,key:ftxt(m),check:slopeCheck(m),fmt:FMT_M,hint:`m = (${neg(y2)} − ${neg(y1)}) ÷ (${neg(x2)} − ${neg(x1)})，再約分。`};},
+   r=>{if(r()<.3){const a=ri(r,-5,5),b=ri(r,-5,5);let c;do{c=ri(r,-5,5);}while(c===b);const vert=r()<.5;
+       const P=vert?[[a,b],[a,c]]:[[b,a],[c,a]];const opts=['0','不存在',neg(c-b),neg(b-c)];const ans=vert?1:0;
+       return{h:`求 A${pt(...P[0])}、B${pt(...P[1])} 兩點連線的斜率。`,mc:opts,ans,key:opts[ans],hint:vert?'兩點的 x 坐標一樣（鉛直線），Δx = 0，斜率不存在。':'兩點的 y 坐標一樣（水平線），Δy = 0，斜率是 0。'};}
+     const [x1,y1,x2,y2]=twoPts(r,-6,6,true),m=slopeOf(x1,y1,x2,y2);return{h:`求 A${pt(x1,y1)}、B${pt(x2,y2)} 兩點連線的斜率。`,key:ftxt(m),check:slopeCheck(m),fmt:FMT_M,hint:`m = (${neg(y2)} − (${neg(y1)})) ÷ (${neg(x2)} − (${neg(x1)}))，減負數要變號，最後約分。`};},
+   r=>{const t=r();
+     if(t<.4){ // 看圖比大小
+       for(let tries=0;tries<100;tries++){const pool=[R(3),R(2),R(1),R(1,2),R(1,3),R(-1,3),R(-1,2),R(-1),R(-2),R(-3)];const ms=[];while(ms.length<3){const m=pick(r,pool);if(!ms.some(x=>eq(x,m)))ms.push(m);}
+         if(!ms.some(m=>m.n>0)||!ms.some(m=>m.n<0))continue;const val=m=>m.n/m.d;
+         const lab=i=>'L'+SUB[i];const ord=a=>a.map(i=>lab(i)).join(' > ');
+         const byVal=[0,1,2].sort((i,j)=>val(ms[j])-val(ms[i])),bySteep=[0,1,2].sort((i,j)=>Math.abs(val(ms[j]))-Math.abs(val(ms[i])));
+         const opts=[ord(byVal)];[ord(bySteep),ord([...byVal].reverse()),ord([byVal[1],byVal[0],byVal[2]]),ord([byVal[0],byVal[2],byVal[1]])].forEach(o=>{if(!opts.includes(o)&&opts.length<4)opts.push(o);});
+         if(opts.length<4)continue;const sh=shuffleMC(r,opts[0],opts.slice(1));const bs=[-2,0,2];
+         return{h:`下圖三條直線，斜率由大到小排列是？${gridPic(5,ms.map((m,i)=>({p:[0,bs[i]],m,col:LC[i],lab:lab(i),w:2.8})))}`,mc:sh.options,ans:sh.ans,key:opts[0],hint:'先分正負：往右上的（正）一定比往右下的（負）大；都是正的，越陡越大；都是負的，越陡越小。'};}}
+     if(t<.7){ // 算出來比大小
+       const [a1,b1,a2,b2]=twoPts(r,-6,6,true),[c1,d1,c2,d2]=twoPts(r,-6,6,true);const m1=slopeOf(a1,b1,a2,b2),m2=slopeOf(c1,d1,c2,d2);const v=m1.n*m2.d-m2.n*m1.d;
+       const opts=['m₁ > m₂','m₁ < m₂','m₁ = m₂'],ans=v>0?0:v<0?1:2;
+       return{h:`L₁ 通過 ${pt(a1,b1)}、${pt(a2,b2)}，斜率 m₁；L₂ 通過 ${pt(c1,d1)}、${pt(c2,d2)}，斜率 m₂。比較 m₁ 和 m₂ 的大小。`,mc:opts,ans,key:`${opts[ans]}（m₁ = ${ftxt(m1)}，m₂ = ${ftxt(m2)}）`,hint:'先分別算出兩個斜率；負數比大小時，越負越小。'};}
+     // 由一點和斜率求另一點
+     const [p,q]=pick(r,SLOPE_POOL),s=r()<.5?-1:1,m=R(s*p,q);const x0=ri(r,-4,4),y0=ri(r,-4,4),k=pick(r,[-2,-1,1,2]);const x1=x0+q*k,y1=y0+s*p*k;
+     return{h:`直線通過點 ${pt(x0,y0)}，斜率是 ${fh(m)}。這條直線上 x 坐標是 ${neg(x1)} 的點，y 坐標是多少？`,key:neg(y1),check:numCheck(R(y1)),hint:`往右（左）走 ${Math.abs(x1-x0)} 格，上下要走 ${fh(m)} × ${neg(x1-x0)} = ${neg(y1-y0)} 格。`};}]
+};
+
+MOD['H-ptslope']={
+  goal:'會用一個點和斜率寫出點斜式，化成一般式 ax + by + c = 0；已知兩點時先求斜率，再寫出直線方程式。',
+  wrong:{h:'常見的錯：過 (−3, 2)、斜率 4，寫成 y − 2 = 4(x − 3)；化一般式時 3(y + 1) 只乘一項，寫成 3y + 1。',why:'點斜式是 y − y₀ = m(x − x₀)，x₀ = −3 時是 x − (−3) = x + 3（減掉負數等於加上正數）；同乘分母時，括號裡每一項都要乘到。'},
+  concept:['直線通過 A(x₀, y₀)、斜率 m：直線上任何一點 P(x, y) 和 A 的斜率都是 m，所以 (y − y₀) ÷ (x − x₀) = m。','點斜式：y − y₀ = m(x − x₀)。','點的坐標是負的要變號：過 (−3, −2) → y + 2 = m(x + 3)。','化成一般式 ax + by + c = 0：有分母先兩邊同乘分母 → 乘開 → 全部移到左邊 → 化成最簡整數，x 的係數是正的。','已知兩點：先求斜率，再任選一點寫點斜式，用哪一點結果都一樣。','水平線：y = k（斜率 0）；鉛直線：x = h（斜率不存在，不能用點斜式）。'],
+  widget:tabbed([
+   {label:'動點推導',w:{init:()=>({k:1}),printState:()=>({k:2}),
+     render(s){const ax=-2,ay=-1,px=ax+3*s.k,py=ay+2*s.k;const pic=gridPic(6,[{p:[ax,ay],m:R(2,3),w:2.5}],[{x:ax,y:ay,lab:'A'},{x:px,y:py,lab:'P',col:'#d23c3c'}],
+       (X,Y)=>`<line x1="${X(ax)}" y1="${Y(ay)}" x2="${X(px)}" y2="${Y(ay)}" stroke="#e06c00" stroke-width="3" stroke-dasharray="5 3"/><line x1="${X(px)}" y1="${Y(ay)}" x2="${X(px)}" y2="${Y(py)}" stroke="#1f9d55" stroke-width="3" stroke-dasharray="5 3"/>`);
+       return `<div class="graphwrap">${pic}<div><p class="wmsg">A(−2, −1)，斜率 ${F(2,3)}。P 在直線上移動，P 和 A 的斜率永遠是 ${F(2,3)}：</p>
+        <p class="wmsg">P${pt(px,py)}：${F(`${neg(py)} − (−1)`,`${neg(px)} − (−2)`)} = ${F(neg(py+1),neg(px+2))} = ${F(2,3)}</p>
+        <p class="wmsg">把 P 寫成 (x, y)：${F('y − (−1)','x − (−2)')} = ${F(2,3)} → <b>y + 1 = ${F(2,3)}(x + 2)</b></p></div></div>`;},
+     controls(s){return `<div class="wctl">移動 P：${chips('k',[-1,1,2,3],s.k,v=>v===-1?'P 在 A 的左下':`第 ${v} 個位置`)}</div>`;},act(s,a,v){s.k=+v;}}},
+   {label:'負坐標要變號',w:stepper([
+     {label:'例 1',q:'過 (−3, −2)、斜率 2',steps:['代入 y − y₀ = m(x − x₀)：y − (−2) = 2(x − (−3))','減掉負數 = 加上正數','點斜式：y + 2 = 2(x + 3)']},
+     {label:'例 2',q:'過 (4, −1)、斜率 −1/2',steps:['y − (−1) = −1/2 (x − 4)','點斜式：y + 1 = −1/2 (x − 4)']}])},
+   {label:'化成一般式',w:stepper([
+     {label:'分數斜率',q:'y + 1 = −2/3 (x − 2) 化成一般式',steps:['兩邊同乘分母 3：3(y + 1) = −2(x − 2)','乘開，每一項都要乘到：3y + 3 = −2x + 4','全部移到左邊：2x + 3y + 3 − 4 = 0','一般式：2x + 3y − 1 = 0']},
+     {label:'整數斜率',q:'y − 4 = 3(x + 1) 化成一般式',steps:['乘開：y − 4 = 3x + 3','全部移到左邊，讓 x 的係數是正的：0 = 3x − y + 3 + 4','一般式：3x − y + 7 = 0']}])},
+   {label:'已知兩點',w:stepper([
+     {label:'兩點',q:'過 (−1, 4)、(2, −2) 的直線',steps:['先求斜率：m = (−2 − 4) ÷ (2 − (−1)) = −6 ÷ 3 = −2','① 用 (−1, 4)：y − 4 = −2(x + 1) → y − 4 = −2x − 2 → 2x + y − 2 = 0','② 用 (2, −2)：y + 2 = −2(x − 2) → y + 2 = −2x + 4 → 2x + y − 2 = 0'],note:'用哪一點寫，化成一般式後都一樣。'},
+     {label:'水平／鉛直',q:'過 (3, 1)、(3, −4) 的直線；過 (−2, 5)、(4, 5) 的直線',steps:['(3, 1)、(3, −4)：x 坐標一樣，鉛直線，斜率不存在 → x = 3（不能用點斜式）','(−2, 5)、(4, 5)：y 坐標一樣，水平線，斜率 0 → y = 5']}])}
+  ]),
+  example:{q:'求過 (2, −1)、斜率 −2/3 的直線方程式（化成一般式）。',steps:['點斜式：y + 1 = −2/3 (x − 2)','兩邊同乘 3：3y + 3 = −2(x − 2) = −2x + 4','全部移到左邊：2x + 3y − 1 = 0']},
+  tiers:[
+   r=>{let x0,y0;do{x0=ri(r,-6,6);y0=ri(r,-6,6);}while(!x0||!y0||Math.abs(x0)===Math.abs(y0));const m=R(pick(r,[-4,-3,-2,-1,1,2,3,4]));
+     return{h:`寫出通過點 ${pt(x0,y0)}、斜率 ${neg(m.n)} 的直線的點斜式。`,key:ptSlopeTxt(x0,y0,m),check:ptSlopeCheck(x0,y0,m),fmt:FMT_PS,hint:`y − y₀ = m(x − x₀)，代入 x₀ = ${neg(x0)}、y₀ = ${neg(y0)}；減掉負數要變成加。`};},
+   r=>{let x0,y0;do{x0=ri(r,-5,5);y0=ri(r,-5,5);}while(!x0&&!y0);let m;if(r()<.75){const q=ri(r,2,5);m=R((r()<.5?-1:1)*cop(r,q),q);}else m=R(pick(r,[-3,-2,2,3]));
+     const [a,b,c]=lineThrough(x0,y0,m);return{h:`求通過點 ${pt(x0,y0)}、斜率 ${fh(m)} 的直線方程式，並化成一般式。`,key:genTxt(a,b,c),check:lineCheck(a,b,c),fmt:FMT_EQ,hint:`點斜式 ${ptSlopeTxt(x0,y0,m)}${m.d>1?`，兩邊同乘 ${m.d}`:''}，乘開後全部移到左邊。`};},
+   r=>{if(r()<.25){const a=ri(r,-5,5),b=ri(r,-5,5);let c;do{c=ri(r,-5,5);}while(c===b);const vert=r()<.5;const P=vert?[[a,b],[a,c]]:[[b,a],[c,a]];
+       return{h:`求通過 ${pt(...P[0])}、${pt(...P[1])} 兩點的直線方程式。`,key:vert?`x = ${neg(a)}`:`y = ${neg(a)}`,check:vert?lineCheck(1,0,-a,{simple:true}):lineCheck(0,1,-a,{simple:true}),fmt:'寫成 <b>x=3</b> 或 <b>y=-2</b>，也可以寫成一般式',hint:vert?'兩點 x 坐標一樣：鉛直線 x = 常數。':'兩點 y 坐標一樣：水平線 y = 常數。'};}
+     const [x1,y1,x2,y2]=twoPts(r,-6,6,true),m=slopeOf(x1,y1,x2,y2);const [a,b,c]=lineThrough(x1,y1,m);
+     return{h:`求通過 ${pt(x1,y1)}、${pt(x2,y2)} 兩點的直線方程式，並化成一般式。`,key:genTxt(a,b,c),check:lineCheck(a,b,c),fmt:FMT_EQ,hint:`先求斜率 m = ${fh(m)}，再用其中一點寫點斜式，化成一般式。`};}]
+};
 
 const TIERS=['基礎','進階','挑戰'];
 function makeQ(mid,tier,seed){const g=MOD[mid].tiers[tier];const q=g(rng(seed));q.tier=tier;q.seed=seed;

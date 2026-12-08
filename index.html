@@ -174,7 +174,7 @@ function drawExample(){const E=L.MOD[cur.m].example;let k=1;
 function newSet(t){const base=(now()%100000)*7;return{t,qs:[0,1,2,3].map(i=>L.makeQ(cur.m,t,base+i*31+t)),i:0,res:[]};}
 function drawQ(box,q,onDone){
   box.innerHTML=`<div class="qbox">${q.h}</div>${q.mc?`<div class="mc">${q.mc.map((o,i)=>`<button data-i="${i}">(${'ABCD'[i]}) ${o}</button>`).join('')}</div>`
-    :`<div class="ans"><input id="ai" autocomplete="off" aria-label="你的答案" aria-describedby="ahint" placeholder="寫答案"><button class="btn p" id="sb">送出</button></div><p class="ahint" id="ahint">分數寫成 <b>3/4</b>（分子/分母），帶分數寫成 <b>1 3/4</b>，負數寫成 <b>-3/4</b></p>`}<div id="fb"></div>`;
+    :`<div class="ans"><input id="ai" autocomplete="off" aria-label="你的答案" aria-describedby="ahint" placeholder="寫答案"><button class="btn p" id="sb">送出</button></div><p class="ahint" id="ahint">${q.fmt||'分數寫成 <b>3/4</b>（分子/分母），帶分數寫成 <b>1 3/4</b>，負數寫成 <b>-3/4</b>'}</p>`}<div id="fb"></div>`;
   let doneOnce=false;
   const finish=(val)=>{if(doneOnce)return;const r=q.check(val);if(!r.ok&&r.note&&!q.mc&&!r.hasOwnProperty('x')&&/看不懂|格式/.test(r.note)){box.querySelector('#fb').innerHTML=`<div class="fb no">${esc(r.note)}</div>`;return;}
     doneOnce=true;box.querySelectorAll('button,input').forEach(x=>x.disabled=true);
