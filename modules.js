@@ -1273,12 +1273,22 @@ function gridPic(Rg,lines=[],pts=[],extra='',W=300){const U=W/(2*Rg+2),O=W/2,X=v
   for(let i=-Rg;i<=Rg;i++)g+=`<line x1="${X(i)}" y1="${Y(Rg+.5)}" x2="${X(i)}" y2="${Y(-Rg-.5)}" stroke="#e5e8ee"/><line x1="${X(-Rg-.5)}" y1="${Y(i)}" x2="${X(Rg+.5)}" y2="${Y(i)}" stroke="#e5e8ee"/>`;
   g+=`<line x1="${X(-Rg-.5)}" y1="${O}" x2="${X(Rg+.5)}" y2="${O}" stroke="#666"/><line x1="${O}" y1="${Y(Rg+.5)}" x2="${O}" y2="${Y(-Rg-.5)}" stroke="#666"/><text x="${X(Rg+.5)-4}" y="${O-5}" font-size="12" fill="#666">x</text><text x="${O+5}" y="${Y(Rg+.5)+11}" font-size="12" fill="#666">y</text>`;
   const L=Rg+.5;
-  lines.forEach(l=>{let a,b;
+  const segs=lines.map(l=>{let a,b;
     if(l.m==='v'){a=[l.p[0],-L];b=[l.p[0],L];}
-    else{const k=l.m.n/l.m.d,f=x=>l.p[1]+k*(x-l.p[0]);const c=[];[[-L,f(-L)],[L,f(L)]].forEach(p=>c.push(p));if(k){c.push([l.p[0]+(-L-l.p[1])/k,-L]);c.push([l.p[0]+(L-l.p[1])/k,L]);}
+    else{const k=l.m.n/l.m.d,f=x=>l.p[1]+k*(x-l.p[0]);const c=[[-L,f(-L)],[L,f(L)]];if(k){c.push([l.p[0]+(-L-l.p[1])/k,-L]);c.push([l.p[0]+(L-l.p[1])/k,L]);}
       const ins=c.filter(([x,y])=>Math.abs(x)<=L+1e-9&&Math.abs(y)<=L+1e-9).sort((p,q)=>p[0]-q[0]);a=ins[0];b=ins[ins.length-1];}
-    if(!a||!b)return;g+=`<line x1="${X(a[0])}" y1="${Y(a[1])}" x2="${X(b[0])}" y2="${Y(b[1])}" stroke="${l.col||'#d23c3c'}" stroke-width="${l.w||2.5}" ${l.dash?'stroke-dasharray="6 4"':''}/>`;
-    if(l.lab){const e=b;g+=`<text x="${Math.min(X(e[0])+3,W-36)}" y="${Math.min(Math.max(Y(e[1])+(e[1]>0?14:-5),12),W-4)}" font-size="13" font-weight="700" fill="${l.col||'#d23c3c'}" paint-order="stroke" stroke="#fff" stroke-width="3">${l.lab}</text>`;}});
+    return a&&b?[a,b]:null;});
+  const dist=([px,py],[[x1,y1],[x2,y2]])=>{const dx=x2-x1,dy=y2-y1,t=Math.max(0,Math.min(1,((px-x1)*dx+(py-y1)*dy)/(dx*dx+dy*dy)));return Math.hypot(px-x1-t*dx,py-y1-t*dy);};
+  const placed=[];
+  lines.forEach((l,i)=>{const sg=segs[i];if(!sg)return;const [a,b]=sg;
+    g+=`<line x1="${X(a[0])}" y1="${Y(a[1])}" x2="${X(b[0])}" y2="${Y(b[1])}" stroke="${l.col||'#d23c3c'}" stroke-width="${l.w||2.5}" ${l.dash?'stroke-dasharray="6 4"':''}/>`;});
+  lines.forEach((l,i)=>{const sg=segs[i];if(!sg||!l.lab)return;const [a,b]=sg;
+    if(l.lt!==undefined){ // 自動找一個不在交點、不和其他標籤重疊的位置
+      const cands=[.9,.78,.66,.54,.42,.3,.18,.1].map(t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]).filter(([x,y])=>Math.abs(x)<L-.6&&Math.abs(y)<L-.6);
+      const score=p=>Math.min(...segs.map((s,j)=>j===i||!s?9:dist(p,s)),...placed.map(q=>Math.hypot(p[0]-q[0],p[1]-q[1])/1.6),9);
+      const best=(cands.length?cands:[[a[0]+(b[0]-a[0])*.5,a[1]+(b[1]-a[1])*.5]]).reduce((p,q)=>score(q)>score(p)?q:p);placed.push(best);
+      g+=`<text x="${X(best[0])+5}" y="${Y(best[1])-5}" font-size="14" font-weight="700" fill="${l.col||'#d23c3c'}" paint-order="stroke" stroke="#fff" stroke-width="4">${l.lab}</text>`;}
+    else g+=`<text x="${Math.min(X(b[0])+3,W-36)}" y="${Math.min(Math.max(Y(b[1])+(b[1]>0?14:-5),12),W-4)}" font-size="13" font-weight="700" fill="${l.col||'#d23c3c'}" paint-order="stroke" stroke="#fff" stroke-width="3">${l.lab}</text>`;});
   pts.forEach(p=>{g+=`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4.5" fill="${p.col||'#2f6fdb'}"/>`+(p.lab?`<text x="${X(p.x)+6}" y="${Y(p.y)-6}" font-size="13" font-weight="700" fill="${p.col||'#2f6fdb'}">${p.lab}</text>`:'');});
   return `<svg viewBox="0 0 ${W} ${W}" class="wsvg sq" style="overflow:hidden">${g}${typeof extra==='function'?extra(X,Y):extra}</svg>`;}
 const pt=(x,y)=>`(${neg(x)}, ${neg(y)})`;
@@ -1384,18 +1394,21 @@ MOD['H-slope']={
        return{h:`求 A${pt(...P[0])}、B${pt(...P[1])} 兩點連線的斜率。`,mc:opts,ans,key:opts[ans],hint:vert?'兩點的 x 坐標一樣（鉛直線），Δx = 0，斜率不存在。':'兩點的 y 坐標一樣（水平線），Δy = 0，斜率是 0。'};}
      const [x1,y1,x2,y2]=twoPts(r,-6,6,true),m=slopeOf(x1,y1,x2,y2);return{h:`求 A${pt(x1,y1)}、B${pt(x2,y2)} 兩點連線的斜率。`,key:ftxt(m),check:slopeCheck(m),fmt:FMT_M,hint:`m = (${neg(y2)} − (${neg(y1)})) ÷ (${neg(x2)} − (${neg(x1)}))，減負數要變號，最後約分。`};},
    r=>{const t=r();
-     if(t<.4){ // 看圖比大小
+     if(t<.45){ // 看圖比大小：三條直線排序
        for(let tries=0;tries<100;tries++){const pool=[R(3),R(2),R(1),R(1,2),R(1,3),R(-1,3),R(-1,2),R(-1),R(-2),R(-3)];const ms=[];while(ms.length<3){const m=pick(r,pool);if(!ms.some(x=>eq(x,m)))ms.push(m);}
          if(!ms.some(m=>m.n>0)||!ms.some(m=>m.n<0))continue;const val=m=>m.n/m.d;
          const lab=i=>'L'+SUB[i];const ord=a=>a.map(i=>lab(i)).join(' > ');
          const byVal=[0,1,2].sort((i,j)=>val(ms[j])-val(ms[i])),bySteep=[0,1,2].sort((i,j)=>Math.abs(val(ms[j]))-Math.abs(val(ms[i])));
          const opts=[ord(byVal)];[ord(bySteep),ord([...byVal].reverse()),ord([byVal[1],byVal[0],byVal[2]]),ord([byVal[0],byVal[2],byVal[1]])].forEach(o=>{if(!opts.includes(o)&&opts.length<4)opts.push(o);});
          if(opts.length<4)continue;const sh=shuffleMC(r,opts[0],opts.slice(1));const bs=[-2,0,2];
-         return{h:`下圖三條直線，斜率由大到小排列是？${gridPic(5,ms.map((m,i)=>({p:[0,bs[i]],m,col:LC[i],lab:lab(i),w:2.8})))}`,mc:sh.options,ans:sh.ans,key:opts[0],hint:'先分正負：往右上的（正）一定比往右下的（負）大；都是正的，越陡越大；都是負的，越陡越小。'};}}
-     if(t<.7){ // 算出來比大小
-       const [a1,b1,a2,b2]=twoPts(r,-6,6,true),[c1,d1,c2,d2]=twoPts(r,-6,6,true);const m1=slopeOf(a1,b1,a2,b2),m2=slopeOf(c1,d1,c2,d2);const v=m1.n*m2.d-m2.n*m1.d;
-       const opts=['m₁ > m₂','m₁ < m₂','m₁ = m₂'],ans=v>0?0:v<0?1:2;
-       return{h:`L₁ 通過 ${pt(a1,b1)}、${pt(a2,b2)}，斜率 m₁；L₂ 通過 ${pt(c1,d1)}、${pt(c2,d2)}，斜率 m₂。比較 m₁ 和 m₂ 的大小。`,mc:opts,ans,key:`${opts[ans]}（m₁ = ${ftxt(m1)}，m₂ = ${ftxt(m2)}）`,hint:'先分別算出兩個斜率；負數比大小時，越負越小。'};}
+         return{h:`下圖三條直線，斜率由大到小排列是？${gridPic(5,ms.map((m,i)=>({p:[0,bs[i]],m,col:LC[i],lab:lab(i),w:2.8,lt:[.88,.62,.36][i]})))}`,mc:sh.options,ans:sh.ans,key:opts[0],hint:'先分正負：往右上的（正）一定比往右下的（負）大；都是正的，越陡越大；都是負的，越陡越小。'};}}
+     if(t<.8){ // 看圖：四條直線，斜率最大或最小的是哪一條
+       for(let tries=0;tries<100;tries++){const pool=[R(3),R(2),R(1),R(1,2),R(1,3),R(-1,3),R(-1,2),R(-1),R(-2),R(-3)];const ms=[];while(ms.length<4){const m=pick(r,pool);if(!ms.some(x=>eq(x,m)))ms.push(m);}
+         const pos=ms.filter(m=>m.n>0).length;if(pos<1||pos>3)continue;const val=m=>m.n/m.d;const big=r()<.5;
+         const ans=ms.reduce((bi,m,i)=>(big?val(m)>val(ms[bi]):val(m)<val(ms[bi]))?i:bi,0);
+         const steep=ms.reduce((bi,m,i)=>Math.abs(val(m))>Math.abs(val(ms[bi]))?i:bi,0);if(steep===ans&&r()<.7)continue; // 多出「最陡≠最大」的題目
+         const lab=i=>'L'+['₁','₂','₃','₄'][i];const bs=[-3,-1,1,3];
+         return{h:`下圖四條直線中，斜率<b>${big?'最大':'最小'}</b>的是哪一條？${gridPic(5,ms.map((m,i)=>({p:[0,bs[i]],m,col:LC[i],lab:lab(i),w:2.8,lt:[.9,.7,.5,.3][i]})))}`,mc:[0,1,2,3].map(lab),ans,key:lab(ans),hint:big?'斜率最大：先找往右上（正）的，其中最陡的最大。':'斜率最小：先找往右下（負）的，其中最陡的最小（最負）。'};}}
      // 由一點和斜率求另一點
      const [p,q]=pick(r,SLOPE_POOL),s=r()<.5?-1:1,m=R(s*p,q);const x0=ri(r,-4,4),y0=ri(r,-4,4),k=pick(r,[-2,-1,1,2]);const x1=x0+q*k,y1=y0+s*p*k;
      return{h:`直線通過點 ${pt(x0,y0)}，斜率是 ${fh(m)}。這條直線上 x 坐標是 ${neg(x1)} 的點，y 坐標是多少？`,key:neg(y1),check:numCheck(R(y1)),hint:`往右（左）走 ${Math.abs(x1-x0)} 格，上下要走 ${fh(m)} × ${neg(x1-x0)} = ${neg(y1-y0)} 格。`};}]

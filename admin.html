@@ -37,11 +37,11 @@ table.mx tr.g td{background:var(--soft);font-weight:700;text-align:left;font-siz
 .rowb{font-size:12px;min-height:28px;padding:0 8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--mute);cursor:pointer;margin-left:6px}
 #print{display:none}
 /* ---------- 練習單（A4 一頁） ---------- */
-@page{size:A4;margin:0}
-.ws{width:210mm;height:296mm;padding:10mm 12mm 9mm;box-sizing:border-box;color:#111;background:#fff;font-size:12pt;line-height:1.5;display:flex;flex-direction:column;break-after:page;overflow:hidden}
+@page{size:A4;margin:8mm}
+.ws{width:194mm;height:279mm;padding:2mm 3mm 1mm;box-sizing:border-box;color:#111;background:#fff;font-size:12pt;line-height:1.5;display:flex;flex-direction:column;break-after:page;overflow:hidden}
 .ws:last-child{break-after:auto}
 .ws .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #111;padding-bottom:2mm}
-.ws h1{font-size:18pt;margin:0}.ws .who{font-size:13pt}
+.ws h1{font-size:18pt;margin:0}.ws h1 .kind{font-size:12pt;border:1.5px solid #111;border-radius:2mm;padding:.3mm 2mm;margin-left:3mm;vertical-align:3px}.ws .mute2{font-size:9pt;color:#555}.ws .who{font-size:13pt}
 .ws .top{display:grid;grid-template-columns:1fr 30mm;gap:5mm;margin-top:3mm}
 .ws .task{border:1.5px solid #111;border-radius:3mm;padding:2mm 4mm}
 .ws .task b{font-size:13pt}.ws .task ol{margin:1mm 0 0;padding-left:6mm}
@@ -60,10 +60,10 @@ table.mx tr.g td{background:var(--soft);font-weight:700;text-align:left;font-siz
 .ws .ft{font-size:9pt;color:#444;text-align:center;margin-top:1.5mm}
 .ws .fr .nu{border-bottom:1.2px solid #111}
 .key{padding:12mm;background:#fff;color:#111;font-size:11pt}.key h1{font-size:16pt}
-.key table{border-collapse:collapse;width:100%}.key td:nth-child(2){white-space:nowrap}.key td,.key th{border:1px solid #999;padding:1.5mm 2mm;vertical-align:top;text-align:left}
+.key table{border-collapse:collapse;width:100%}.key td:nth-child(2),.key td:nth-child(3){white-space:nowrap}.key td,.key th{border:1px solid #999;padding:1.5mm 2mm;vertical-align:top;text-align:left}
 @media print{.pbar{display:none!important}body{background:#fff}header.top,#main{display:none!important}#print{display:block!important}}
 body.printmode{background:#fff}.pbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px;position:sticky;top:0;background:#fff;z-index:3;color:#111}
-body.printmode header.top,body.printmode #main{display:none}body.printmode #print{display:block;max-width:210mm;margin:0 auto}
+body.printmode header.top,body.printmode #main{display:none}body.printmode #print{display:block;max-width:194mm;margin:0 auto}
 </style>
 </head>
 <body>
@@ -215,26 +215,33 @@ function plan(mods){ // 8 題分給本週任務，由易到難
   const ms=mods.slice(0,4),per=Math.floor(8/ms.length),out=[];const tiersFor=n=>n>=4?[0,0,1,2]:n===3?[0,1,2]:[0,1];
   ms.forEach((m,i)=>{const n=per+(i<8%ms.length?1:0);tiersFor(n).slice(0,n).forEach(t=>out.push([m,t]));});
   return out.sort((a,b)=>a[1]-b[1]);}
-function sheetQs(seat){const st=students[seat];const mods=(st.week||[]).filter(m=>L.MOD[m]);const wk=st.due||dkey(weekStart()); // 同一個交回日期，重印題目不變
-  return plan(mods).map(([m,t],i)=>({m,t,q:L.makeQ(m,t,hash(seat+'|'+wk+'|'+i)%2000000000+1)}));}
+/* 本週任務分成兩類：國中複習、高中，兩類都有時各印一張 */
+const isHS=m=>(L.CAT[m]?.grade||0)>=9;
+const KIND={jh:'國中複習',hs:'高中'};
+function sheetGroups(seat){const st=students[seat];const mods=(st.week||[]).filter(m=>L.MOD[m]);const g=[];
+  const jh=mods.filter(m=>!isHS(m)),hs=mods.filter(isHS);if(jh.length)g.push({kind:'jh',mods:jh});if(hs.length)g.push({kind:'hs',mods:hs});return g;}
+function sheetQs(seat,grp){const st=students[seat];const wk=st.due||dkey(weekStart()); // 同一個交回日期，重印題目不變
+  return plan(grp.mods).map(([m,t],i)=>({m,t,q:L.makeQ(m,t,hash(seat+'|'+wk+'|'+grp.kind+'|'+i)%2000000000+1)}));}
+const keyTxt=h=>String(h).replace(/<span class="fr"><span class="nu">([^<]*)<\/span><span class="de">([^<]*)<\/span><\/span>/g,'$1/$2').replace(/<[^>]+>/g,'');
 function studentURL(seat){const u=new URL('index.html',location.href);u.search=(DEMO?'?demo&':'?')+'s='+seat;u.hash='';return u.href;}
 function qrSVG(text){try{const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:4,margin:0,scalable:true});}catch(e){return '';}}
-function sheet(seat){const st=students[seat],qs=sheetQs(seat);const mods=(st.week||[]).filter(m=>L.MOD[m]);
+function sheet(seat,grp,many){const st=students[seat],qs=sheetQs(seat,grp),mods=grp.mods;
   const qh=(x,i)=>`<div class="q"><div class="qt"><span class="no">${i+1}.</span><span style="flex:1">${x.q.h}</span><span class="lv">${L.TIERS[x.t]}${mods.length>1?'・'+esc(name(x.m)):''}</span></div>
     ${x.q.mc?`<div class="opts">${x.q.mc.map((o,k)=>`<span>(${'ABCD'[k]}) ${o}</span>`).join('')}</div>`:''}<div class="sp"></div><div class="ab">答：<span></span></div></div>`;
-  return `<section class="ws"><div class="hd"><h1>回家練習單</h1><div class="who">${esc(st.seat)}　${esc(st.name)}　${st.due?'交回：'+esc(st.due):''}</div></div>
-   <div class="top"><div class="task"><b>本週任務</b>（先用手機看觀念和例題，再寫下面的題目）
-     <ol>${mods.map(m=>`<li>${esc(name(m))}：完成三層練習和出場券</li>`).join('')||'<li>老師還沒有指定本週任務</li>'}</ol>
+  return `<section class="ws"><div class="hd"><h1>回家練習單<span class="kind">${KIND[grp.kind]}</span></h1><div class="who">${esc(st.seat)}　${esc(st.name)}　${st.due?'交回：'+esc(st.due):''}</div></div>
+   <div class="top"><div class="task"><b>本週任務・${KIND[grp.kind]}</b>（先用手機看觀念和例題，再寫下面的題目）${many?'<div class="mute2">（這週還有另一張：'+KIND[grp.kind==='jh'?'hs':'jh']+'練習單）</div>':''}
+     <ol>${mods.map(m=>`<li>${esc(name(m))}：完成三層練習和出場券</li>`).join('')}</ol>
      <table class="log"><tr><th style="width:12%">次</th><th>日期</th><th>練習的關卡</th><th style="width:18%">分鐘</th></tr>${[1,2,3].map(n=>`<tr><td>${n}</td><td></td><td></td><td></td></tr>`).join('')}</table></div>
     <div class="qr">${qrSVG(studentURL(seat))}掃描進入<br>登入：${esc(st.seat)}</div></div>
    <div class="qs">${qs.map(qh).join('')}${Array.from({length:Math.max(0,8-qs.length)},()=>'<div class="q"></div>').join('')}</div>
    <div class="ft">一週練 3 次、每次 10～15 分鐘就達標。寫完的練習單請在交回日期的上課時交給老師。</div></section>`;}
-function showPrint(html,title){$('#print').innerHTML=`<div class="pbar"><button class="btn p" id="pp">列印 / 另存 PDF</button><button class="btn" id="pb">返回後台</button><span>${title}・列印時紙張選 A4、邊界選「無」，並勾選「背景圖形」。</span></div>${html}`;
+function sheetsOf(seat){const g=sheetGroups(seat);return g.map(x=>sheet(seat,x,g.length>1)).join('');}
+function showPrint(html,title){$('#print').innerHTML=`<div class="pbar"><button class="btn p" id="pp">列印 / 另存 PDF</button><button class="btn" id="pb">返回後台</button><span>${title}・列印時紙張選 A4、邊界選「預設」、縮放選「預設」（100%），並勾選「背景圖形」。</span></div>${html}`;
   document.body.classList.add('printmode');window.scrollTo(0,0);
   $('#pp').onclick=()=>{try{window.print();}catch{}};$('#pb').onclick=()=>{document.body.classList.remove('printmode');$('#print').innerHTML='';};}
-function printSheets(seats){showPrint(seats.filter(s=>students[s]).map(sheet).join(''),`練習單 ${seats.length} 張`);}
-function printKey(seats){const rows=seats.filter(s=>students[s]).map(s=>{const qs=sheetQs(s);return `<tr><td>${esc(s)}</td><td>${esc(students[s].name)}</td>${qs.map((x,i)=>`<td>${i+1}. ${x.q.mc?'('+'ABCD'[x.q.ans]+') ':''}${x.q.mc?'':esc(x.q.key)}</td>`).join('')||'<td colspan="8">沒有本週任務</td>'}</tr>`;}).join('');
-  showPrint(`<div class="key"><h1>回家練習單答案${dueTxt?'（交回 '+esc(dueTxt)+'）':''}</h1><table><tr><th>班級座號</th><th>姓名</th>${[1,2,3,4,5,6,7,8].map(n=>`<th>第 ${n} 題</th>`).join('')}</tr>${rows}</table>
+function printSheets(seats){const ok=seats.filter(s=>students[s]);const n=ok.reduce((t,s)=>t+sheetGroups(s).length,0);showPrint(ok.map(sheetsOf).join('')||'<p style="padding:20px">這些學生都沒有本週任務。</p>',`練習單 ${n} 張`);}
+function printKey(seats){const rows=seats.filter(s=>students[s]).map(s=>sheetGroups(s).map(g=>{const qs=sheetQs(s,g);return `<tr><td>${esc(s)}</td><td>${esc(students[s].name)}</td><td>${KIND[g.kind]}</td>${qs.map((x,i)=>`<td>${i+1}. ${x.q.mc?'('+'ABCD'[x.q.ans]+') ':''}${esc(keyTxt(x.q.mc?(x.q.mc[x.q.ans]===x.q.key?'':x.q.key):x.q.key))}</td>`).join('')}</tr>`;}).join('')).join('');
+  showPrint(`<div class="key"><h1>回家練習單答案${dueTxt?'（交回 '+esc(dueTxt)+'）':''}</h1><table><tr><th>班級座號</th><th>姓名</th><th>類別</th>${[1,2,3,4,5,6,7,8].map(n=>`<th>第 ${n} 題</th>`).join('')}</tr>${rows}</table>
    <p style="font-size:9pt;color:#555">練習單的數字依班級座號和交回日期產生：交回日期不變，重印的題目就一樣；改了交回日期，就會換新題目。</p></div>`,'練習單答案');}
 boot();
 }
