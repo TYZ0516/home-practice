@@ -36,6 +36,8 @@ table.mx tr.g td{background:var(--soft);font-weight:700;text-align:left;font-siz
 .cell.ch{box-shadow:0 0 0 2px var(--warn)}
 .rowb{font-size:12px;min-height:28px;padding:0 8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--mute);cursor:pointer;margin-left:6px}
 #print{display:none}
+.pkwrap{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;z-index:20;padding:5vh 12px;overflow:auto}.pkwrap[hidden]{display:none}
+.pk{background:var(--card);color:var(--ink);border-radius:12px;padding:18px;max-width:860px;width:100%}
 /* ---------- 練習單（A4 一頁） ---------- */
 @page{size:A4;margin:8mm}
 .ws{width:194mm;height:279mm;padding:2mm 3mm 1mm;box-sizing:border-box;color:#111;background:#fff;font-size:12pt;line-height:1.5;display:flex;flex-direction:column;break-after:page;overflow:hidden}
@@ -74,6 +76,7 @@ body.printmode header.top,body.printmode #main{display:none}body.printmode #prin
 <a class="btn" id="stlink" href="index.html" style="display:inline-flex;align-items:center;text-decoration:none">學生頁面</a></div></header>
 <main class="wrap" id="main"><p class="mute">載入中…</p></main>
 <div id="print"></div>
+<div id="picker" class="pkwrap" hidden></div>
 <script src="config.js"></script>
 <script src="modules.js"></script>
 <script src="mock.js"></script>
@@ -123,7 +126,7 @@ function render(){
    <p class="mute" style="margin:8px 0 0">「本週」從週三算起。學生當天在系統練習超過 1 分鐘，就自動算一天。</p></div>
 
   <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">學生進度</h2>
-   <div class="row"><button class="btn" id="rf">重新整理</button><button class="btn p" id="pall" ${seats.length?'':'disabled'}>列印全部練習單</button><button class="btn" id="pkey" ${seats.length?'':'disabled'}>列印練習單答案</button></div></div>
+   <div class="row"><button class="btn" id="rf">重新整理</button><button class="btn p" id="pall" ${seats.length?'':'disabled'}>列印練習單…</button></div></div>
    <div class="legend"><span>本週任務外框加粗</span><span style="color:var(--ok)">■ 已完成</span><span style="color:var(--warn)">■ 練習中</span></div>
    ${seats.length?`<div class="scroll"><table class="t"><tr><th>班級座號</th><th>姓名</th><th>本週（三→二）</th><th>路線</th><th>完成</th><th>答對率</th><th>學習時間</th><th>最後學習</th><th></th></tr>
    ${seats.map((s,i)=>{const st=students[s],x=all[i],pr=progress[s]||{},wk=st.week||[];return `<tr><td class="n">${esc(s)}</td><td>${esc(st.name)}</td>
@@ -148,8 +151,7 @@ function render(){
 
   <div class="card"><h2>關卡</h2><p class="mute" style="margin:0">目前可以使用的關卡 ${BUILT.length} 個（由原民班的學習系統複製）：${BUILT.filter(c=>c.grade>=6).map(c=>esc(c.name)).join('、')}；另有國小關卡 ${BUILT.filter(c=>c.grade<6).length} 個。高中關卡之後會陸續加入。</p></div>`;
   $('#rf').onclick=load;
-  $('#pall').onclick=()=>printSheets(seats.filter(s=>(students[s].week||[]).some(m=>L.MOD[m])));
-  $('#pkey').onclick=()=>printKey(seats);
+  $('#pall').onclick=()=>picker();
   main.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>detail(b.dataset.d));
   main.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>printSheets([b.dataset.p]));
   $('#addst').onclick=addRoster;
@@ -249,6 +251,26 @@ function printSheets(seats){const ok=seats.filter(s=>students[s]);const n=ok.red
 function printKey(seats){const rows=seats.filter(s=>students[s]).map(s=>sheetGroups(s).map(g=>{const qs=sheetQs(s,g);return `<tr><td>${esc(s)}</td><td>${esc(students[s].name)}</td><td>${KIND[g.kind]}</td>${qs.map((x,i)=>`<td>${i+1}. ${x.q.mc?'('+'ABCD'[x.q.ans]+') ':''}${esc(keyTxt(x.q.mc?(x.q.mc[x.q.ans]===x.q.key?'':x.q.key):x.q.key))}</td>`).join('')}</tr>`;}).join('')).join('');
   showPrint(`<div class="key"><h1>回家練習單答案${dueTxt?'（交回 '+esc(dueTxt)+'）':''}</h1><table><tr><th>班級座號</th><th>姓名</th><th>類別</th>${[1,2,3,4,5,6,7,8].map(n=>`<th>第 ${n} 題</th>`).join('')}</tr>${rows}</table>
    <p style="font-size:9pt;color:#555">練習單的數字依班級座號和交回日期產生：交回日期不變，重印的題目就一樣；改了交回日期，就會換新題目。</p></div>`,'練習單答案');}
+/* ---------- 選擇要列印的學生：一張的（單面）、兩張的（雙面）分開印 ---------- */
+let pickSel=null;
+function picker(){const rows=seatsSorted().map(s=>({s,g:sheetGroups(s)})).filter(x=>x.g.length);
+  pickSel=new Set(rows.map(x=>x.s));
+  const box=$('#picker');box.hidden=false;
+  const draw=()=>{const sel=rows.filter(x=>pickSel.has(x.s)),n=sel.reduce((t,x)=>t+x.g.length,0),mix=new Set(sel.map(x=>x.g.length)).size>1;
+    box.innerHTML=`<div class="pk"><div class="row" style="justify-content:space-between"><h2 style="margin:0">選擇要列印的學生</h2><button class="btn" id="pkx">關閉</button></div>
+     <p class="mute" style="margin:6px 0">本週任務只有一類的學生是 <b>1 張</b>（單面印）；國中複習和高中都有的是 <b>2 張</b>（可以雙面印成一張紙）。建議分兩次印。</p>
+     <div class="row" style="gap:6px;margin:8px 0"><button class="btn" data-q="all">全選</button><button class="btn" data-q="none">全不選</button><button class="btn" data-q="1">只選 1 張的（單面）</button><button class="btn" data-q="2">只選 2 張的（雙面）</button><button class="btn" data-q="jh">有國中複習的</button><button class="btn" data-q="hs">有高中的</button></div>
+     ${rows.length?`<div class="scroll" style="max-height:48vh"><table class="t"><tr><th></th><th>班級座號</th><th>姓名</th><th>國中複習</th><th>高中</th><th>張數</th></tr>
+     ${rows.map(x=>{const jh=x.g.find(g=>g.kind==='jh'),hs=x.g.find(g=>g.kind==='hs');return `<tr><td><input type="checkbox" data-ck="${esc(x.s)}" ${pickSel.has(x.s)?'checked':''} aria-label="${esc(x.s)}"></td><td class="n">${esc(x.s)}</td><td>${esc(students[x.s].name)}</td>
+       <td>${jh?jh.mods.map(m=>esc(name(m))).join('、'):'—'}</td><td>${hs?hs.mods.map(m=>esc(name(m))).join('、'):'—'}</td><td class="n"><b>${x.g.length}</b> 張</td></tr>`;}).join('')}</table></div>`:'<p>目前沒有學生有本週任務。</p>'}
+     <div class="row" style="margin-top:10px;justify-content:space-between"><span>已選 ${sel.length} 位、共 <b>${n}</b> 張${mix?'　<b style="color:var(--warn)">⚠ 1 張和 2 張的混在一起，雙面列印時會錯位</b>':''}</span>
+      <span class="row" style="gap:6px"><button class="btn" id="pkk" ${sel.length?'':'disabled'}>列印選取的答案</button><button class="btn p" id="pkp" ${sel.length?'':'disabled'}>列印選取的練習單</button></span></div></div>`;
+    box.querySelectorAll('[data-ck]').forEach(c=>c.onchange=()=>{c.checked?pickSel.add(c.dataset.ck):pickSel.delete(c.dataset.ck);draw();});
+    box.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const q=b.dataset.q;pickSel=new Set(rows.filter(x=>q==='all'?true:q==='none'?false:q==='1'?x.g.length===1:q==='2'?x.g.length===2:x.g.some(g=>g.kind===q)).map(x=>x.s));draw();});
+    $('#pkx').onclick=()=>{box.hidden=true;};
+    if($('#pkp'))$('#pkp').onclick=()=>{box.hidden=true;printSheets(sel.map(x=>x.s));};
+    if($('#pkk'))$('#pkk').onclick=()=>{box.hidden=true;printKey(sel.map(x=>x.s));};};
+  draw();}
 boot();
 }
 </script>
