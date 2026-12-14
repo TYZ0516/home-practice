@@ -45,6 +45,7 @@ const CATALOG=[
  ['S-stat','統計與機率',8,[64,65]],
  ['H-slope','斜率',9,[]],
  ['H-ptslope','點斜式',9,[]],
+ ['H-parperp','平行與垂直',9,[]],
 ].map(([id,name,grade,qs])=>({id,name,grade,qs}));
 const CAT={};CATALOG.forEach(c=>CAT[c.id]=c);
 const Q2M={};CATALOG.forEach(c=>c.qs.forEach(q=>Q2M[q]=c.id));
@@ -1319,7 +1320,7 @@ function parseEq(str){let s=norm(str).replace(/\s/g,'').replace(/X/g,'x').replac
       const key=m[3]==='x'?'A':m[3]==='y'?'B':'C';out[key]=add(out[key],c);}}
   return out;}
 /* 一般式的作答（嚴格：最簡整數、全部移到左邊、x 係數為正）；simple：水平／鉛直線也接受 x = h、y = k */
-function lineCheck(a,b,c,{simple=false}={}){return str=>{const p=parseEq(str);if(!p)return{ok:false,note:'看不懂這個寫法，請寫成像 2x-3y+8=0 這樣（x、y 的係數寫在字母前面）。'};
+function lineCheck(a,b,c,{simple=false,negX=false}={}){return str=>{const p=parseEq(str);if(!p)return{ok:false,note:'看不懂這個寫法，請寫成像 2x-3y+8=0 這樣（x、y 的係數寫在字母前面）。'};
   const {A,B,C}=p;if(!A.n&&!B.n)return{ok:false,note:'看不懂這個寫法，式子裡要有 x 或 y。'};
   const T=[R(a),R(b),R(c)],S=[A,B,C];const prop=(i,j)=>eq(mul(S[i],T[j]),mul(S[j],T[i]));
   const same=prop(0,1)&&prop(0,2)&&prop(1,2);
@@ -1328,7 +1329,7 @@ function lineCheck(a,b,c,{simple=false}={}){return str=>{const p=parseEq(str);if
     if(p.frac)return{ok:false,note:'是同一條直線，但還有分數：要兩邊同乘分母，化成整數係數。'};
     if(p.right)return{ok:false,note:'是同一條直線，但還沒整理好：要把右邊的項全部移到左邊，寫成 ax + by + c = 0。'};
     const g=gcd(gcd(A.n,B.n),C.n);if(g>1)return{ok:false,note:`是同一條直線，但還沒化簡：a、b、c 可以同除以 ${g}。`};
-    if(A.n<0||(!A.n&&B.n<0))return{ok:false,note:'是同一條直線，但 x 的係數要是正的：兩邊同乘 −1。'};
+    if(A.n<0||(!A.n&&B.n<0))return negX?{ok:true,note:`這樣寫也對；習慣上把 x 的係數寫成正的：兩邊同乘 −1 → ${genTxt(a,b,c)}。`}:{ok:false,note:'是同一條直線，但 x 的係數要是正的：兩邊同乘 −1。'};
     return{ok:true};}
   if(prop(0,1))return{ok:false,note:'方向（斜率）對了，但沒有通過題目的點：常數項錯了，檢查移項有沒有變號、分配律有沒有乘到每一項。'};
   return{ok:false,note:'斜率不對：檢查分子分母有沒有顛倒、正負號、同乘分母時每一項有沒有乘到。'};};}
@@ -1446,6 +1447,70 @@ MOD['H-ptslope']={
        return{h:`求通過 ${pt(...P[0])}、${pt(...P[1])} 兩點的直線方程式。`,key:vert?`x = ${neg(a)}`:`y = ${neg(a)}`,check:vert?lineCheck(1,0,-a,{simple:true}):lineCheck(0,1,-a,{simple:true}),fmt:'寫成 <b>x=3</b> 或 <b>y=-2</b>，也可以寫成一般式',hint:vert?'兩點 x 坐標一樣：鉛直線 x = 常數。':'兩點 y 坐標一樣：水平線 y = 常數。'};}
      const [x1,y1,x2,y2]=twoPts(r,-6,6,true),m=slopeOf(x1,y1,x2,y2);const [a,b,c]=lineThrough(x1,y1,m);
      return{h:`求通過 ${pt(x1,y1)}、${pt(x2,y2)} 兩點的直線方程式，並化成一般式。`,key:genTxt(a,b,c),check:lineCheck(a,b,c),fmt:FMT_EQ,hint:`先求斜率 m = ${fh(m)}，再用其中一點寫點斜式，化成一般式。`};}]
+};
+
+/* ================= 高一：平行與垂直（12/16 新增，配合捷運路網） ================= */
+const randLine=(r,lo=-4,hi=4)=>{const [p,q]=pick(r,SLOPE_POOL),m=R((r()<.5?-1:1)*p,q);let x0,y0;do{x0=ri(r,lo,hi);y0=ri(r,lo,hi);}while(!x0&&!y0);return lineThrough(x0,y0,m);};
+const lineOf=(a,b,c,o={})=>Object.assign({p:b?[0,-c/b]:[-c/a,0],m:b?R(-a,b):'v'},o);
+const parOf=(a,b,[x,y])=>stdForm(a,b,-(a*x+b*y)),perpOf=(a,b,[x,y])=>stdForm(b,-a,-(b*x-a*y));
+const FMT_PP='一般式寫成 <b>2x-3y+8=0</b>（全部移到左邊、最簡整数、x 的係數為正）'.replace('数','數');
+/* 由一般式求斜率：常見錯誤另外提示 */
+function genSlopeCheck(a,b){const m=R(-a,b),base=slopeCheck(m);return str=>{const p=parseNum(str);
+  if(p&&!eq(p.v,m)){if(eq(p.v,R(a,b)))return{ok:false,note:'斜率是 −a/b，前面的負號不要漏掉。'};if(a&&eq(p.v,R(-b,a)))return{ok:false,note:'分子分母放反了：斜率是 −a/b，x 的係數在分子。'};if(a&&eq(p.v,R(b,a)))return{ok:false,note:'斜率是 −a/b：x 的係數在分子，前面還要加負號。'};}
+  const res=base(str);if(!res.ok&&res.note&&/顛倒|相減的順序/.test(res.note))return{ok:false};return res;};}
+const parPt=(r,a,b,c)=>{for(let t=0;t<200;t++){const P=[ri(r,-5,5),ri(r,-5,5)];if(a*P[0]+b*P[1]+c!==0&&(P[0]||P[1]))return P;}return[1,1];};
+MOD['H-parperp']={
+  goal:'會由一般式求斜率；會用「設一般式」寫出平行線、垂直線：平行 ax + by + c₂ = 0，垂直 bx − ay + c₃ = 0，再代入點求常數。',
+  wrong:{h:'常見的錯：L₁：2x − 3y + 5 = 0 的垂直線，寫成 −3x + 2y + c = 0（x、y 係數只對調、沒有改正負號）；或代入點求常數時，移項忘了變號。',why:'垂直時斜率相乘 = −1：L₁ 的斜率 −a/b，垂直線的斜率要是 b/a，所以設 bx − ay + c₃ = 0（x、y 係數對調，再改一個正負號）。平行時斜率相同，x、y 係數照抄就好。'},
+  concept:['一般式 ax + by + c = 0 的斜率 m = −a/b（b = 0 時是鉛直線，斜率不存在）。','設 L₁：ax + by + c₁ = 0。','① L₁ ∥ L₂ ⇒ m₁ = m₂：L₂ 設成 ax + by + c₂ = 0（x、y 係數照抄，只換常數）。','② L₁ ⊥ L₃ ⇒ m₁ × m₃ = −1：L₃ 設成 bx − ay + c₃ = 0（x、y 係數對調，再改一個正負號）。','把題目的點代入，求出常數 c₂ 或 c₃，再寫出一般式（最簡整數，x 的係數習慣寫成正的）。','水平線 y = k 和鉛直線 x = h 互相垂直。'],
+  widget:tabbed([
+   {label:'一般式的斜率',w:stepper([
+     {label:'推導',q:'ax + by + c = 0 的斜率',steps:['移項：by = −ax − c','兩邊同除以 b：y = −a/b x − c/b','x 的係數就是斜率：m = −a/b']},
+     {label:'例題',q:'2x + 3y − 6 = 0 的斜率',steps:['a = 2、b = 3','m = −a/b = −2/3']},
+     {label:'特別的線',q:'3y − 6 = 0、2x + 8 = 0 的斜率',steps:['3y − 6 = 0：a = 0，m = 0（水平線 y = 2）','2x + 8 = 0：b = 0，分母是 0，斜率不存在（鉛直線 x = −4）']}])},
+   {label:'① 平行',w:{init:()=>({c:6}),printState:()=>({c:6}),
+     render(s){const L=[lineOf(2,-3,0,{col:'#2f6fdb',lab:'L₁',lt:0,w:3}),lineOf(2,-3,s.c,{col:'#d23c3c',lab:'L₂',lt:0,w:3})];
+       return `<div class="graphwrap">${gridPic(5,L)}<div><p class="wmsg">L₁：2x − 3y = 0<br>L₂：<b>2x − 3y</b> ${s.c<0?'−':'+'} ${Math.abs(s.c)} = 0</p><p class="wmsg">x、y 係數一樣，斜率都是 −a/b = 2/3，所以平行。<br>只換常數 c₂，直線就上下平移。</p></div></div>`;},
+     controls(s){return `<div class="wctl">L₂ 的常數 c₂：${chips('c',[-9,-6,6,12],s.c,v=>neg(v))}</div>`;},act(s,a,v){s.c=+v;}}},
+   {label:'② 垂直',w:{init:()=>({c:0}),printState:()=>({c:0}),
+     render(s){const L=[lineOf(2,-3,0,{col:'#2f6fdb',lab:'L₁',lt:0,w:3}),lineOf(3,2,s.c,{col:'#d23c3c',lab:'L₃',lt:0,w:3})];
+       return `<div class="graphwrap">${gridPic(5,L)}<div><p class="wmsg">L₁：2x − 3y = 0，斜率 2/3<br>L₃：<b>3x + 2y</b> ${s.c<0?'−':'+'} ${Math.abs(s.c)} = 0，斜率 −3/2</p><p class="wmsg">a = 2、b = −3 → bx − ay 就是 −3x − 2y，同乘 −1 寫成 3x + 2y。<br>斜率相乘：2/3 × (−3/2) = −1，互相垂直。</p></div></div>`;},
+     controls(s){return `<div class="wctl">L₃ 的常數 c₃：${chips('c',[-6,0,6],s.c,v=>neg(v))}</div>`;},act(s,a,v){s.c=+v;}}},
+   {label:'例題',w:stepper([
+     {label:'平行',q:'過 (−2, 3)，且平行 L：3x − 4y + 5 = 0',steps:['平行：係數照抄，設 3x − 4y + c = 0','代入 (−2, 3)：3(−2) − 4(3) + c = 0 → −18 + c = 0 → c = 18','答：3x − 4y + 18 = 0']},
+     {label:'垂直',q:'過 (1, −2)，且垂直 L：3x − 4y + 5 = 0',steps:['垂直：係數對調再改一個正負號，設 4x + 3y + c = 0','代入 (1, −2)：4(1) + 3(−2) + c = 0 → −2 + c = 0 → c = 2','答：4x + 3y + 2 = 0'],note:'設成 −4x − 3y + c = 0 也可以，最後同乘 −1，讓 x 的係數是正的。'}])}
+  ]),
+  example:{q:'求過 (1, −2)，且垂直於 L：3x − 4y + 5 = 0 的直線方程式。',steps:['L 的 a = 3、b = −4。垂直：設 bx − ay + c = 0 → −4x − 3y + c = 0，同乘 −1 寫成 4x + 3y + c = 0','代入 (1, −2)：4 − 6 + c = 0，c = 2','答：4x + 3y + 2 = 0']},
+  tiers:[
+   r=>{const t=r();
+     if(t<.15){const hz=r()<.5,k=ri(r,1,4)*(r()<.5?-1:1),n=ri(r,2,4);const eqs=hz?genTxt(0,n,-n*k):genTxt(n,0,-n*k);const opts=['0','不存在','1','−1'];const ans=hz?0:1;
+       return{h:`直線 ${eqs} 的斜率是？`,mc:opts,ans,key:opts[ans],hint:hz?'沒有 x 項（a = 0）：m = −0/b = 0，是水平線。':'沒有 y 項（b = 0）：分母是 0，斜率不存在，是鉛直線。'};}
+     if(t<.55){const [a,b,c]=randLine(r);return{h:`直線 ${genTxt(a,b,c)} 的斜率是多少？`,key:ftxt(R(-a,b)),check:genSlopeCheck(a,b),fmt:FMT_M,hint:`斜率 m = −a/b = −(${neg(a)})/(${neg(b)})，再約分。`};}
+     const [a,b,c]=randLine(r),k=pick(r,[1,1,1,2,-1]),typ=pick(r,['par','perp','no']);let A2,B2;
+     if(typ==='par'){A2=a*k;B2=b*k;}else if(typ==='perp'){A2=b*k;B2=-a*k;}else{[A2,B2]=pick(r,[[a,-b],[b,a],[-b,-a]].filter(([x,y])=>x*b-y*a!==0&&x*a+y*b!==0).concat([[a+1,b]]));}
+     let C2;do{C2=ri(r,-9,9);}while(A2*c===a*C2&&B2*c===b*C2);const opts=['平行','垂直','都不是'],ans=opts.indexOf({par:'平行',perp:'垂直',no:'都不是'}[typ]);
+     return{h:`判斷兩直線的關係：L₁：${genTxt(a,b,c)}，L₂：${genTxt(A2,B2,C2)}`,mc:opts,ans,key:opts[ans],hint:`先求兩條的斜率 −a/b：m₁ = ${ftxt(R(-a,b))}，m₂ = ${B2?ftxt(R(-A2,B2)):'不存在'}；相等就平行，相乘 = −1 就垂直。`};},
+   r=>{if(r()<.15){const vert=r()<.5,h=ri(r,-4,4),P=[ri(r,-5,5),ri(r,-5,5)],par=r()<.5;
+       const Ltxt=vert?`x = ${neg(h)}`:`y = ${neg(h)}`,ansV=vert===par;// 答案是鉛直線？
+       const key=ansV?`x = ${neg(P[0])}`:`y = ${neg(P[1])}`;
+       return{h:`求通過 ${pt(...P)}，且${par?'平行':'垂直'}於直線 ${Ltxt} 的直線方程式。`,key,check:ansV?lineCheck(1,0,-P[0],{simple:true}):lineCheck(0,1,-P[1],{simple:true}),fmt:'寫成 <b>x=3</b> 或 <b>y=-2</b>，也可以寫成一般式',hint:'鉛直線 x = h 和水平線 y = k 互相垂直；平行就是同一種線。'};}
+     const [a,b,c]=randLine(r),par=r()<.45,P=parPt(r,a,b,c),T=par?parOf(a,b,P):perpOf(a,b,P);
+     return{h:`求通過點 ${pt(...P)}，且<b>${par?'平行':'垂直'}</b>於 L：${genTxt(a,b,c)} 的直線方程式（一般式）。`,key:genTxt(...T),check:lineCheck(...T,{negX:true}),fmt:FMT_PP,
+       hint:par?`平行：係數照抄，設 ${genTxt(a,b,0).replace(' = 0','')} + c = 0，代入 ${pt(...P)} 求 c。`:`垂直：設 bx − ay + c = 0 → ${genTxt(b,-a,0).replace(' = 0','')} + c = 0，代入 ${pt(...P)} 求 c。`};},
+   r=>{const t=r();
+     if(t<.35){ // 原直線用斜截式
+       const [p,q]=pick(r,SLOPE_POOL),m=R((r()<.5?-1:1)*p,q),k=ri(r,-4,4);const par=r()<.5,[a,b,c]=stdForm(m.n,-m.d,m.d*k),P=parPt(r,a,b,c),T=par?parOf(a,b,P):perpOf(a,b,P);
+       return{h:`求通過點 ${pt(...P)}，且<b>${par?'平行':'垂直'}</b>於直線 y = ${mh(m)}x${k?(k<0?' − ':' + ')+Math.abs(k):''} 的直線方程式（一般式）。`,key:genTxt(...T),check:lineCheck(...T,{negX:true}),fmt:FMT_PP,hint:`先把原直線化成一般式 ${genTxt(a,b,c)}，再設${par?'平行':'垂直'}的一般式、代入點。`};}
+     if(t<.7){ // 含未知數 k
+       const [a,b,c]=randLine(r,-3,3),par=r()<.5;let B2,K;
+       if(par){B2=b*pick(r,[1,2,-1]);K=a*B2/b;}else{B2=a*pick(r,[1,2,-1]);K=-b*B2/a;}const C2=ri(r,-6,6);
+       const L2=`kx ${B2<0?'−':'+'} ${Math.abs(B2)===1?'':Math.abs(B2)}y ${C2<0?'−':'+'} ${Math.abs(C2)} = 0`;
+       return{h:`L₁：${genTxt(a,b,c)}，L₂：${L2}。若 L₁ <b>${par?'∥':'⊥'}</b> L₂，求 k。`,key:neg(K),check:numCheck(R(K)),hint:par?`平行：斜率相等，−${neg(a)}/${neg(b)} = −k/${neg(B2)}，也就是 x、y 係數成比例。`:`垂直：斜率相乘 = −1，也就是 ${neg(a)}·k + ${neg(b)}·${neg(B2)} = 0（a₁a₂ + b₁b₂ = 0）。`};}
+     // AB 的垂直平分線
+     for(let tries=0;tries<200;tries++){const x1=ri(r,-5,5),y1=ri(r,-5,5),x2=ri(r,-5,5),y2=ri(r,-5,5);if((x2-x1)%2||(y2-y1)%2||x1===x2||y1===y2)continue;
+       const M=[(x1+x2)/2,(y1+y2)/2],T=stdForm(x2-x1,y2-y1,-((x2-x1)*M[0]+(y2-y1)*M[1]));
+       return{h:`求 A${pt(x1,y1)}、B${pt(x2,y2)} 的<b>垂直平分線</b>方程式（一般式）。`,key:genTxt(...T),check:lineCheck(...T,{negX:true}),fmt:FMT_PP,hint:`垂直平分線：通過 AB 的中點 ${pt(...M)}，且垂直 AB（AB 的斜率 ${ftxt(R(y2-y1,x2-x1))}）。`};}
+     return{h:'求 A(1, 1)、B(5, 3) 的垂直平分線方程式（一般式）。',key:'2x + y − 8 = 0',check:lineCheck(2,1,-8,{negX:true}),fmt:FMT_PP,hint:'中點 (3, 2)，AB 斜率 1/2，垂直斜率 −2。'};}]
 };
 
 const TIERS=['基礎','進階','挑戰'];
