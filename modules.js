@@ -46,6 +46,7 @@ const CATALOG=[
  ['H-slope','斜率',9,[]],
  ['H-ptslope','點斜式',9,[]],
  ['H-parperp','平行與垂直',9,[]],
+ ['H-circle','圓方程式',9,[]],
 ].map(([id,name,grade,qs])=>({id,name,grade,qs}));
 const CAT={};CATALOG.forEach(c=>CAT[c.id]=c);
 const Q2M={};CATALOG.forEach(c=>c.qs.forEach(q=>Q2M[q]=c.id));
@@ -1511,6 +1512,74 @@ MOD['H-parperp']={
        const M=[(x1+x2)/2,(y1+y2)/2],T=stdForm(x2-x1,y2-y1,-((x2-x1)*M[0]+(y2-y1)*M[1]));
        return{h:`求 A${pt(x1,y1)}、B${pt(x2,y2)} 的<b>垂直平分線</b>方程式（一般式）。`,key:genTxt(...T),check:lineCheck(...T,{negX:true}),fmt:FMT_PP,hint:`垂直平分線：通過 AB 的中點 ${pt(...M)}，且垂直 AB（AB 的斜率 ${ftxt(R(y2-y1,x2-x1))}）。`};}
      return{h:'求 A(1, 1)、B(5, 3) 的垂直平分線方程式（一般式）。',key:'2x + y − 8 = 0',check:lineCheck(2,1,-8,{negX:true}),fmt:FMT_PP,hint:'中點 (3, 2)，AB 斜率 1/2，垂直斜率 −2。'};}]
+};
+
+/* ================= 高一：圓方程式（12/30 新增，配合跨年煙火秀；不教配方） ================= */
+const sqrtTxt=n=>{let a=1,b=n;for(let k=Math.floor(Math.sqrt(n));k>1;k--)if(n%(k*k)===0){a=k;b=n/(k*k);break;}return b===1?String(a):(a===1?'':a)+'√'+b;};
+const cTerm=(v,c)=>c===0?`${v}²`:`(${v} ${c>0?'−':'+'} ${Math.abs(c)})²`;
+const circTxt=(h,k,r2)=>`${cTerm('x',h)} + ${cTerm('y',k)} = ${r2}`;
+const latOn=(h,k,r2)=>{const o=[];const r=Math.floor(Math.sqrt(r2));for(let dx=-r;dx<=r;dx++){const d=r2-dx*dx,dy=Math.round(Math.sqrt(d));if(dy*dy===d){o.push([h+dx,k+dy]);if(dy)o.push([h+dx,k-dy]);}}return o;};
+const OFFS=[[3,4],[1,2],[2,2],[1,3],[2,3],[2,1],[3,1],[4,3],[3,2],[1,1]];
+const FMT_C='寫成 <b>(x-2)^2+(y+3)^2=16</b>（^2 表示平方，也可以打 ²；圓心坐標是 0 就寫 x^2）';
+/* 圓的標準式：嚴格判斷，常見錯誤另外提示 */
+function circleCheck(h,k,r2){return str=>{
+  const s=norm(str).replace(/\s/g,'').replace(/X/g,'x').replace(/Y/g,'y').replace(/²/g,'^2');
+  const T=v=>`(?:${v}\\^2|\\(${v}([+-]\\d+)\\)\\^2)`,m=s.match(new RegExp(`^${T('x')}\\+${T('y')}=(\\d+)(\\^2)?$`));
+  if(!m){if(new RegExp(`^${T('y')}\\+${T('x')}=`).test(s))return{ok:false,note:'請把 x 的括號寫在前面：(x − h)² + (y − k)² = r²。'};
+    return{ok:false,note:'請寫成標準式 (x − h)² + (y − k)² = r²，例如 (x-2)^2+(y+3)^2=16。'};}
+  const gh=m[1]===undefined?0:-parseInt(m[1],10),gk=m[2]===undefined?0:-parseInt(m[2],10);let R2=+m[3];
+  if(m[4]){const v=R2*R2;if(gh===h&&gk===k&&v===r2)return{ok:false,note:`等號右邊算出來：${R2}² 寫成 ${v}。`};R2=v;}
+  if(gh!==h||gk!==k){
+    if(gh===k&&gk===h&&h!==k)return{ok:false,note:'圓心的 x、y 坐標放反了。'};
+    if((gh===-h||gh===h)&&(gk===-k||gk===k))return{ok:false,note:`括號裡是「減掉」圓心坐標：圓心 ${pt(h,k)} 要寫 ${cTerm('x',h)}、${cTerm('y',k)}。`};
+    return{ok:false,note:'圓心不對。'};}
+  if(R2!==r2){const rr=Math.sqrt(r2);
+    if(Number.isInteger(rr)&&R2===rr)return{ok:false,note:`等號右邊是 r²：半徑 ${rr}，要寫 ${r2}。`};
+    if(R2*R2===r2)return{ok:false,note:`距離平方 Δx² + Δy² 就是 r² = ${r2}，不用再開根號。`};
+    return{ok:false,note:'圓心對了，但 r² 不對。'};}
+  if((m[1]!==undefined&&+m[1]===0)||(m[2]!==undefined&&+m[2]===0))return{ok:true,note:'圓心坐標是 0 時，可以直接寫成 x² 或 y²。'};
+  return{ok:true};};}
+const cPic=(h,k,r2,ptsArr=[],showC=true)=>gridPic(7,[],ptsArr,(X,Y)=>`<circle cx="${X(h)}" cy="${Y(k)}" r="${(X(1)-X(0))*Math.sqrt(r2)}" fill="none" stroke="#d23c3c" stroke-width="2.5"/>`+(showC?`<circle cx="${X(h)}" cy="${Y(k)}" r="4" fill="#d23c3c"/>`:''));
+MOD['H-circle']={
+  goal:'會從「圓心＋半徑」寫出圓方程式（給圓心和半徑、給圓心和圓上一點、給直徑兩端），也會從方程式看出圓心和半徑。',
+  wrong:{h:'常見的錯：圓心 (2, −3) 寫成 (x + 2)² + (y − 3)²；半徑 4 的圓寫成 …= 4；直徑兩端的距離直接當半徑。',why:'圓上任一點到圓心的距離都是 r，用距離公式寫出來再平方：(x − h)² + (y − k)² = r²。括號裡「減掉」圓心坐標，等號右邊是半徑的平方。'},
+  concept:['圓：平面上到圓心 C(h, k) 距離都等於 r 的所有點。','圓上任一點 P(x, y)：PC = r → √((x − h)² + (y − k)²) = r → 兩邊平方得標準式 (x − h)² + (y − k)² = r²。','給圓心和圓上一點：r² = (圓心到那一點的距離)² = Δx² + Δy²。','給直徑兩端：圓心是中點，r² 是圓心到端點的距離平方（不是整條直徑）。','看方程式：(x + 2)² 的圓心 x 坐標是 −2；只有 x² 的圓心 x 坐標是 0；r² = 8 時半徑 r = 2√2。'],
+  widget:tabbed([
+   {label:'從距離到圓',w:stepper([{label:'推導',q:'圓心 C(h, k)、半徑 r 的圓',steps:['圓上任一點 P(x, y) 到圓心的距離都是 r','距離公式：√((x − h)² + (y − k)²) = r','兩邊平方：(x − h)² + (y − k)² = r²（標準式）']}])},
+   {label:'圓心與半徑',w:{init:()=>({h:2,k:-1,r:9}),printState:()=>({h:2,k:-1,r:9}),
+     render(s){return `<div class="graphwrap">${cPic(s.h,s.k,s.r,[{x:s.h,y:s.k,lab:pt(s.h,s.k),col:'#d23c3c'}])}<div><p class="wmsg">圓心 ${pt(s.h,s.k)}，半徑 ${sqrtTxt(s.r)}</p><p class="wmsg"><b>${circTxt(s.h,s.k,s.r)}</b></p><p class="wmsg">括號裡減掉圓心坐標，等號右邊是半徑的平方。</p></div></div>`;},
+     controls(s){return `<div class="wctl">圓心 x：${chips('h',[-3,0,2],s.h,v=>neg(v))}</div><div class="wctl">圓心 y：${chips('k',[-1,0,3],s.k,v=>neg(v))}</div><div class="wctl">半徑：${chips('r',[4,9,8],s.r,v=>sqrtTxt(v))}</div>`;},
+     act(s,a,v){s[a]=+v;}}},
+   {label:'三種給法',w:stepper([
+     {label:'圓心＋半徑',q:'圓心 (2, −3)、半徑 4',steps:['括號裡減掉圓心坐標：(x − 2)²、(y + 3)²','r² = 16','答：(x − 2)² + (y + 3)² = 16']},
+     {label:'圓心＋一點',q:'圓心 (1, 2)，圓過 (4, 6)',steps:['半徑 = 圓心到 (4, 6) 的距離','r² = (4 − 1)² + (6 − 2)² = 9 + 16 = 25','答：(x − 1)² + (y − 2)² = 25']},
+     {label:'直徑兩端',q:'直徑兩端 A(−1, 1)、B(5, −7)',steps:['圓心 = 中點 ((−1 + 5) ÷ 2, (1 − 7) ÷ 2) = (2, −3)','r² = 圓心到 A 的距離平方 = 9 + 16 = 25','答：(x − 2)² + (y + 3)² = 25'],note:'直徑是兩倍的半徑，不要直接用 A、B 的距離。'}])},
+   {label:'看式子找圓心',w:stepper([
+     {label:'正負號',q:'(x + 2)² + (y − 4)² = 9',steps:['(x + 2) = (x − (−2))，圓心 x = −2','(y − 4)，圓心 y = 4','r² = 9，r = 3 → 圓心 (−2, 4)、半徑 3']},
+     {label:'只有 x²',q:'x² + (y + 5)² = 16',steps:['x² = (x − 0)²，圓心 x = 0','圓心 (0, −5)、半徑 4']},
+     {label:'開根號',q:'(x − 1)² + (y + 1)² = 8',steps:['圓心 (1, −1)','r² = 8，r = √8 = 2√2']}])}
+  ]),
+  example:{q:'直徑兩端是 A(1, 5)、B(7, −3)，求圓方程式。',steps:['圓心 = AB 中點 = ((1 + 7) ÷ 2, (5 − 3) ÷ 2) = (4, 1)','r² = 圓心到 A 的距離平方 = (1 − 4)² + (5 − 1)² = 9 + 16 = 25','答：(x − 4)² + (y − 1)² = 25']},
+  tiers:[
+   r=>{if(r()<.55){const sq=r()<.25,r2=sq?pick(r,[2,5,8,12,18]):pick(r,[1,4,9,16,25,36]);let h=ri(r,-5,5),k=ri(r,-5,5);if(r()<.2)h=0;else if(r()<.2)k=0;
+       return{h:`求圓心 ${pt(h,k)}、半徑 ${sqrtTxt(r2)} 的圓方程式。`,key:circTxt(h,k,r2),check:circleCheck(h,k,r2),fmt:FMT_C,hint:`括號裡減掉圓心坐標，等號右邊是半徑的平方：r² = ${sq?'('+sqrtTxt(r2)+')²':sqrtTxt(r2)+'²'} = ${r2}。`};}
+     let h=ri(r,-5,5),k=ri(r,-5,5);if(r()<.25)h=0;const r2=pick(r,[4,9,16,25,8,12,5]);const rt=sqrtTxt(r2),f=(a,b,c)=>`圓心 ${pt(a,b)}，半徑 ${c}`;
+     const wrong=[f(-h,-k,rt),f(h,k,String(r2)),f(-h,-k,String(r2)),f(k,h,rt)].filter((o,i,A)=>o!==f(h,k,rt)&&A.indexOf(o)===i);const m=shuffleMC(r,f(h,k,rt),wrong);
+     return{h:`${circTxt(h,k,r2)} 的圓心和半徑是？`,mc:m.options,ans:m.ans,key:f(h,k,rt),hint:'(x − h)² 減掉的是圓心坐標；等號右邊是 r²，要開根號才是半徑。'};},
+   r=>{for(let t=0;t<500;t++){const [a,b]=pick(r,OFFS),sx=r()<.5?-1:1,sy=r()<.5?-1:1,h=ri(r,-4,4),k=ri(r,-4,4),r2=a*a+b*b;
+       if(r()<.5){const P=[h+sx*a,k+sy*b];return{h:`求圓心 ${pt(h,k)}，且圓過點 ${pt(...P)} 的圓方程式。`,key:circTxt(h,k,r2),check:circleCheck(h,k,r2),fmt:FMT_C,hint:`半徑 = 圓心到 ${pt(...P)} 的距離：r² = Δx² + Δy²。`};}
+       const A=[h-sx*a,k-sy*b],B=[h+sx*a,k+sy*b];if([...A,...B].some(v=>Math.abs(v)>9))continue;
+       return{h:`A${pt(...A)}、B${pt(...B)} 是圓的直徑兩端，求圓方程式。`,key:circTxt(h,k,r2),check:circleCheck(h,k,r2),fmt:FMT_C,hint:'圓心是 AB 的中點；r² 是圓心到 A 的距離平方（直徑的一半）。'};}},
+   r=>{const t=r();
+     if(t<.4){for(let u=0;u<500;u++){const h=ri(r,-3,3),k=ri(r,-3,3),r2=pick(r,[5,10,13,25]);const L=latOn(h,k,r2);if(L.length<4)continue;
+         const ps=[];while(ps.length<3){const p=pick(r,L);if(!ps.some(q=>q[0]===p[0]&&q[1]===p[1]))ps.push(p);}
+         return{h:`求過 A${pt(...ps[0])}、B${pt(...ps[1])}、C${pt(...ps[2])} 三點的圓方程式。`,key:circTxt(h,k,r2),check:circleCheck(h,k,r2),fmt:FMT_C,hint:'圓心到三點的距離相等：設圓心 (h, k)，令 PA² = PB² = PC²；或找兩條垂直平分線的交點。'};}}
+     if(t<.7){for(let u=0;u<500;u++){const h=ri(r,-3,3),k=ri(r,-3,3),r2=pick(r,[5,10,13,25]);const L=latOn(h,k,r2);const A=pick(r,L),B=pick(r,L);
+         if(A[0]===B[0]&&A[1]===B[1])continue;if(A[0]+B[0]===2*h&&A[1]+B[1]===2*k)continue;
+         const [a,b]=pick(r,[[1,-1],[1,1],[1,-2],[2,-1],[1,2],[2,1],[1,0],[0,1]]);const vx=B[0]-A[0],vy=B[1]-A[1];if(a*vy-b*vx===0)continue;
+         const Lt=genTxt(a,b,-(a*h+b*k));return{h:`圓過 A${pt(...A)}、B${pt(...B)} 兩點，且圓心在直線 ${Lt} 上，求圓方程式。`,key:circTxt(h,k,r2),check:circleCheck(h,k,r2),fmt:FMT_C,hint:'圓心也在 AB 的垂直平分線上：求出垂直平分線，再和題目的直線聯立。'};}}
+     let h=ri(r,-5,5),k=ri(r,-5,5);if(!h)h=2;if(!k)k=-3;const xAxis=r()<.5,r2=xAxis?k*k:h*h;
+     return{h:`求圓心 ${pt(h,k)}，且和 ${xAxis?'x':'y'} 軸相切的圓方程式。`,key:circTxt(h,k,r2),check:circleCheck(h,k,r2),fmt:FMT_C,hint:`和 ${xAxis?'x':'y'} 軸相切：半徑 = 圓心到 ${xAxis?'x':'y'} 軸的距離 = |${xAxis?'k':'h'}|。畫圖看看。`};}]
 };
 
 const TIERS=['基礎','進階','挑戰'];
